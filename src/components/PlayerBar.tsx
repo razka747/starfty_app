@@ -90,69 +90,69 @@ export function PlayerBar({
 
   return (
     <>
-      {/* Mobile Mini-Player (Compact floating glass bar above MobileNav) */}
+      {/* Mobile Mini-Player (Spacious floating glass card above MobileNav) */}
       <div
         aria-label="Mobile mini player"
-        className="md:hidden mx-2 rounded-t-xl bg-[#0D1A33]/92 backdrop-blur-xl ring-1 ring-inset ring-white/[0.08] overflow-hidden shrink-0 select-none shadow-[0_12px_32px_rgba(2,6,23,0.7)]"
+        className="md:hidden mx-2.5 mb-1.5 rounded-2xl bg-[#0D1A33]/95 backdrop-blur-xl ring-1 ring-inset ring-white/[0.1] overflow-hidden shrink-0 select-none shadow-[0_14px_34px_rgba(2,6,23,0.75)]"
       >
-        <div className="h-0.5 w-full bg-white/[0.08]">
+        <div className="h-[3px] w-full bg-white/[0.08]">
           <div
             className="h-full bg-[#38BDF8] transition-[width] duration-200"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
 
-        <div className="h-[38px] px-2 flex items-center justify-between gap-2">
+        <div className="h-[58px] px-3 flex items-center justify-between gap-2.5">
           {currentTrack ? (
             <button
               type="button"
               onClick={onOpenMobileSheet}
               aria-label={`Expand player for ${currentTrack.title}`}
-              className="flex items-center gap-2 flex-1 min-w-0 text-left h-full"
+              className="flex items-center gap-3 flex-1 min-w-0 text-left h-full"
             >
               <AlbumArt
                 src={currentTrack.thumbnail}
                 alt={currentTrack.title}
                 fallbackVideoId={currentTrack.videoId}
-                className="w-7 h-7 shrink-0"
-                rounded="md"
+                className="w-10 h-10 shrink-0"
+                rounded="lg"
               />
-              <div className="min-w-0 flex-1 leading-tight">
-                <p className="text-[11px] font-semibold text-[#F0F6FF] truncate flex items-center gap-1.5">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="text-[13px] font-semibold text-[#F0F6FF] truncate flex items-center gap-1.5 leading-snug">
                   <span className="truncate">{currentTrack.title}</span>
                   {isPlaying && (
-                    <span className="flex items-end gap-0.5 h-2.5 shrink-0" aria-hidden="true">
+                    <span className="flex items-end gap-0.5 h-3 shrink-0" aria-hidden="true">
                       {[0, 140, 260].map((d, idx) => (
                         <span
                           key={idx}
-                          className="w-0.5 h-2.5 rounded-full bg-[#38BDF8] animate-starfty-beat"
+                          className="w-0.5 h-3 rounded-full bg-[#38BDF8] animate-starfty-beat"
                           style={{ animationDelay: `${d}ms` }}
                         />
                       ))}
                     </span>
                   )}
                 </p>
-                <p className="text-[10px] text-[#8FA8C8] truncate">{currentTrack.artist}</p>
+                <p className="text-[11px] text-[#8FA8C8] truncate leading-snug">{currentTrack.artist}</p>
               </div>
             </button>
           ) : (
-            <div className="flex items-center gap-2 flex-1 min-w-0 text-xs text-[#8FA8C8]">
-              <div className="w-7 h-7 rounded-md bg-white/[0.05] shrink-0" />
+            <div className="flex items-center gap-3 flex-1 min-w-0 text-xs text-[#8FA8C8]">
+              <div className="w-10 h-10 rounded-lg bg-white/[0.05] shrink-0" />
               <span className="truncate">Pilih lagu untuk diputar</span>
             </div>
           )}
 
-          <div className="flex items-center h-full shrink-0">
+          <div className="flex items-center gap-0.5 h-full shrink-0">
             <button
               type="button"
               onClick={onToggleLike}
               disabled={!currentTrack}
               aria-label={isLiked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
-              className={`w-9 h-full rounded-full flex items-center justify-center disabled:opacity-40 active:scale-95 transition-transform ${
+              className={`w-10 h-10 rounded-full flex items-center justify-center disabled:opacity-40 active:scale-95 transition-transform ${
                 isLiked ? 'text-[#38BDF8]' : 'text-[#8FA8C8]'
               }`}
             >
-              <Heart className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`} />
+              <Heart className={`w-5 h-5 ${isLiked ? 'fill-current' : ''}`} />
             </button>
 
             <button
@@ -160,12 +160,12 @@ export function PlayerBar({
               onClick={onTogglePlay}
               disabled={!currentTrack}
               aria-label={isPlaying ? 'Pause' : 'Play'}
-              className="w-9 h-full rounded-full flex items-center justify-center text-[#F0F6FF] disabled:opacity-40 active:scale-95 transition-transform"
+              className="w-10 h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.14] flex items-center justify-center text-[#F0F6FF] disabled:opacity-40 active:scale-95 transition-transform"
             >
               {isPlaying ? (
-                <Pause className="w-4 h-4 fill-current" />
+                <Pause className="w-5 h-5 fill-current" />
               ) : (
-                <Play className="w-4 h-4 fill-current ml-0.5" />
+                <Play className="w-5 h-5 fill-current ml-0.5" />
               )}
             </button>
 

@@ -191,7 +191,7 @@ export function HomeView({
                       rounded="sm"
                     />
                   )}
-                  <div className="min-w-0 py-1">
+                  <div className="min-w-0 flex-1 py-1">
                     <span className="block font-display font-semibold text-xs sm:text-sm text-[#F0F6FF] truncate">
                       {item.title}
                     </span>

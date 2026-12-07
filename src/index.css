@@ -19,6 +19,9 @@
   body,
   #root {
     height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
     background-color: var(--lunar-bg);
     color: var(--lunar-text);
     font-family: 'DM Sans', system-ui, -apple-system, sans-serif;

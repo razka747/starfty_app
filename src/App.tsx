@@ -1170,7 +1170,7 @@ export default function App() {
   ]);
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#040812] text-[#F0F6FF] relative">
+    <div className="h-dvh w-full max-w-full overflow-hidden overscroll-none flex flex-col bg-[#040812] text-[#F0F6FF] relative">
       {/* Subtle Lunar Atmospheric Backdrop Glow */}
       <div
         aria-hidden="true"
@@ -1220,7 +1220,7 @@ export default function App() {
       />
 
       {/* 3-Column Workspace */}
-      <div className="flex-1 min-h-0 px-2 md:px-3 pb-2 flex gap-2 md:gap-3 overflow-hidden relative z-10">
+      <div className="flex-1 min-h-0 px-2 md:px-3 pb-1.5 md:pb-2 flex gap-2 md:gap-3 overflow-hidden relative z-10">
         {/* Left Library Sidebar (Desktop) */}
         <div className="hidden md:flex">
           <SidebarLibrary
@@ -1242,7 +1242,7 @@ export default function App() {
         {/* Center Main Viewport */}
         <main
           ref={mainViewportRef}
-          className="flex-1 min-w-0 lunar-panel rounded-2xl overflow-y-auto overflow-x-hidden lunar-scroll relative"
+          className="flex-1 min-w-0 lunar-panel rounded-2xl overflow-y-auto overflow-x-hidden overscroll-y-contain lunar-scroll relative"
         >
           {currentRoute.view === 'home' && (
             <HomeView

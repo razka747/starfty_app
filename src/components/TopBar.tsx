@@ -83,7 +83,7 @@ export function TopBar({
   const initial = getAccountInitial(currentUser?.name || 'S');
 
   return (
-    <header className="h-11 md:h-15 px-3 md:px-4 flex items-center justify-between gap-2 md:gap-4 bg-[#040812]/80 backdrop-blur-xl shrink-0 select-none relative z-30">
+    <header className="h-14 md:h-15 px-3 md:px-4 flex items-center justify-between gap-2.5 md:gap-4 bg-[#040812]/80 backdrop-blur-xl shrink-0 select-none relative z-30">
       {/* Zone 1: Brand + Navigation History */}
       <div className="flex items-center gap-1.5 md:gap-3 shrink-0">
         {canGoBack && (
@@ -93,7 +93,7 @@ export function TopBar({
             aria-label="Go back"
             className="sm:hidden min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center bg-white/[0.05] text-[#F0F6FF] hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color] duration-150"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="w-5 h-5" />
           </button>
         )}
 
@@ -103,7 +103,7 @@ export function TopBar({
           aria-label="Starfty Home"
           className="group flex items-center gap-2.5 pr-1 text-[#F0F6FF] hover:text-[#93C5FD] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#60A5FA] rounded-xl min-h-[40px]"
         >
-          <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#2563EB] via-[#3B82F6] to-[#38BDF8] flex items-center justify-center shadow-[0_4px_20px_rgba(56,189,248,0.35)] ring-1 ring-inset ring-white/25 group-hover:scale-105 transition-transform duration-150">
+          <span className="w-9 h-9 md:w-8 md:h-8 rounded-xl bg-gradient-to-br from-[#2563EB] via-[#3B82F6] to-[#38BDF8] flex items-center justify-center shadow-[0_4px_20px_rgba(56,189,248,0.35)] ring-1 ring-inset ring-white/25 group-hover:scale-105 transition-transform duration-150">
             <Star className="w-4 h-4 text-[#040812] fill-[#040812]" />
           </span>
           <span className="font-display font-extrabold text-[17px] tracking-tight hidden sm:inline">
@@ -154,7 +154,7 @@ export function TopBar({
             e.preventDefault();
             onSearchSubmit(searchQuery);
           }}
-          className="relative flex-1 flex items-center"
+          className="relative flex-1 min-w-0 flex items-center"
         >
           <Search className="w-4 h-4 text-[#8FA8C8] absolute left-3.5 pointer-events-none" />
           <input
@@ -165,7 +165,7 @@ export function TopBar({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search Starfty..."
             aria-label="Search Starfty"
-            className="w-full h-8 sm:h-10 pl-9 sm:pl-10 pr-8 sm:pr-10 rounded-full bg-white/[0.05] hover:bg-white/[0.08] border border-white/[0.07] text-xs sm:text-sm text-[#F0F6FF] placeholder:text-[#8FA8C8]/70 focus:outline-none focus:bg-[#0D1A33] focus:border-[#38BDF8]/60 focus:ring-2 focus:ring-[#38BDF8]/15 transition-all duration-150"
+            className="w-full h-10 pl-10 pr-9 rounded-full bg-white/[0.05] hover:bg-white/[0.08] border border-white/[0.07] text-sm text-[#F0F6FF] placeholder:text-[#8FA8C8]/70 focus:outline-none focus:bg-[#0D1A33] focus:border-[#38BDF8]/60 focus:ring-2 focus:ring-[#38BDF8]/15 transition-all duration-150"
           />
           {searchQuery && (
             <button
@@ -215,7 +215,7 @@ export function TopBar({
               onClick={() => setDropdownOpen((o) => !o)}
               aria-label={`Menu akun ${currentUser.name}`}
               aria-expanded={dropdownOpen}
-              className={`h-9 pl-1 pr-1 sm:pr-2.5 rounded-full flex items-center gap-2 transition-all duration-150 ${
+              className={`h-10 md:h-9 pl-1 pr-1 sm:pr-2.5 rounded-full flex items-center gap-2 transition-all duration-150 ${
                 isAccountActive
                   ? 'bg-[#38BDF8]/15 ring-1 ring-[#38BDF8]/50 text-[#F0F6FF]'
                   : 'bg-white/[0.05] hover:bg-white/[0.1] ring-1 ring-white/[0.08] text-[#F0F6FF]'
@@ -227,10 +227,10 @@ export function TopBar({
                   alt={currentUser.name}
                   referrerPolicy="no-referrer"
                   onError={() => setAvatarFailed(true)}
-                  className="w-7 h-7 rounded-full object-cover bg-[#172B52]"
+                  className="w-8 h-8 md:w-7 md:h-7 rounded-full object-cover bg-[#172B52]"
                 />
               ) : (
-                <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#3B82F6] to-[#38BDF8] text-[#040812] font-display font-bold text-xs flex items-center justify-center">
+                <span className="w-8 h-8 md:w-7 md:h-7 rounded-full bg-gradient-to-br from-[#3B82F6] to-[#38BDF8] text-[#040812] font-display font-bold text-xs flex items-center justify-center">
                   {initial}
                 </span>
               )}
@@ -305,7 +305,7 @@ export function TopBar({
             <button
               type="button"
               onClick={onOpenLogin}
-              className="min-h-[36px] px-4 rounded-full bg-[#F0F6FF] hover:bg-white text-[#040812] text-xs font-bold shadow-[0_4px_16px_rgba(240,246,255,0.18)] transition-all active:scale-95 whitespace-nowrap"
+              className="min-h-[38px] md:min-h-[36px] px-4 rounded-full bg-[#F0F6FF] hover:bg-white text-[#040812] text-xs font-bold shadow-[0_4px_16px_rgba(240,246,255,0.18)] transition-all active:scale-95 whitespace-nowrap"
             >
               Masuk
             </button>

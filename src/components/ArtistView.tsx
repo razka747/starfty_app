@@ -63,7 +63,7 @@ export function ArtistView({
   return (
     <div className="pb-10">
       {/* Hero Banner with Ambient Backdrop */}
-      <div className="relative overflow-hidden bg-gradient-to-b from-[#1A3566]/75 via-[#0E1E3B]/55 to-transparent px-6 pt-8 pb-6">
+      <div className="relative overflow-hidden bg-gradient-to-b from-[#1A3566]/75 via-[#0E1E3B]/55 to-transparent px-4 sm:px-6 pt-6 sm:pt-8 pb-6">
         {backdropSrc && (
           <img
             src={backdropSrc}
@@ -90,7 +90,7 @@ export function ArtistView({
             <p className="text-xs font-semibold uppercase tracking-wider text-[#38BDF8]">
               Verified Starfty Artist
             </p>
-            <h1 className="font-display font-extrabold text-3xl md:text-5xl text-[#F0F6FF] tracking-tight truncate">
+            <h1 className="font-display font-extrabold text-2xl sm:text-3xl md:text-5xl text-[#F0F6FF] tracking-tight break-words">
               {artist.name}
             </h1>
             {artist.subscribers && (
@@ -101,7 +101,7 @@ export function ArtistView({
       </div>
 
       {/* Actions */}
-      <div className="px-6 py-4 flex items-center gap-3">
+      <div className="px-4 sm:px-6 py-4 flex flex-wrap items-center gap-2.5 sm:gap-3">
         <button
           type="button"
           disabled={artist.topSongs.length === 0}
@@ -126,7 +126,7 @@ export function ArtistView({
         </button>
       </div>
 
-      <div className="px-6 space-y-8">
+      <div className="px-4 sm:px-6 space-y-8">
         {/* Popular Tracks */}
         {artist.topSongs.length > 0 && (
           <section aria-label="Popular tracks" className="space-y-3">

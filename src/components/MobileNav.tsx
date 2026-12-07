@@ -16,7 +16,7 @@ export function MobileNav({ activeTab, onSelect }: MobileNavProps) {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden h-[42px] bg-[#040812]/90 backdrop-blur-xl border-t border-white/[0.07] grid grid-cols-4 shrink-0"
+      className="md:hidden min-h-[60px] pb-[env(safe-area-inset-bottom)] bg-[#040812]/95 backdrop-blur-xl border-t border-white/[0.08] grid grid-cols-4 shrink-0"
     >
       {items.map(({ id, label, Icon }) => {
         const active = activeTab === id;
@@ -25,17 +25,17 @@ export function MobileNav({ activeTab, onSelect }: MobileNavProps) {
             key={id}
             type="button"
             onClick={() => onSelect(id)}
-            className={`relative h-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold leading-none tracking-tight transition-colors active:scale-95 ${
+            className={`relative h-[60px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold leading-none tracking-tight transition-colors active:scale-95 ${
               active ? 'text-[#38BDF8]' : 'text-[#8FA8C8]'
             }`}
           >
             {active && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 w-7 h-0.5 rounded-full bg-[#38BDF8]"
+                className="absolute top-0 w-8 h-0.5 rounded-full bg-[#38BDF8]"
               />
             )}
-            <Icon className={`w-4 h-4 ${active ? 'stroke-[2.3]' : ''}`} />
+            <Icon className={`w-5 h-5 ${active ? 'stroke-[2.3]' : ''}`} />
             <span>{label}</span>
           </button>
         );

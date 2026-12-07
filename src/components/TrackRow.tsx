@@ -33,10 +33,10 @@ export function TrackRow({
 }: TrackRowProps) {
   return (
     <div
-      className={`group grid items-center gap-3 px-3 py-2 rounded-xl transition-colors duration-150 ${
+      className={`group grid items-center gap-2.5 sm:gap-3 px-2.5 sm:px-3 py-2 rounded-xl transition-colors duration-150 ${
         showAlbum
-          ? 'grid-cols-[28px_minmax(0,1.6fr)_minmax(0,1fr)_auto]'
-          : 'grid-cols-[28px_minmax(0,1fr)_auto]'
+          ? 'grid-cols-[24px_minmax(0,1fr)_auto] md:grid-cols-[28px_minmax(0,1.6fr)_minmax(0,1fr)_auto]'
+          : 'grid-cols-[24px_minmax(0,1fr)_auto] sm:grid-cols-[28px_minmax(0,1fr)_auto]'
       } ${
         isCurrent
           ? 'bg-[#38BDF8]/12 ring-1 ring-inset ring-[#38BDF8]/25'
@@ -44,7 +44,7 @@ export function TrackRow({
       }`}
     >
       {/* Track index / hover play */}
-      <div className="flex items-center justify-center w-7">
+      <div className="flex items-center justify-center w-6 sm:w-7">
         <span
           className={`text-xs font-mono-tabular group-hover:hidden ${
             isCurrent ? 'text-[#38BDF8] font-semibold' : 'text-[#8FA8C8]'
@@ -107,7 +107,7 @@ export function TrackRow({
       )}
 
       {/* Actions + Duration */}
-      <div className="flex items-center justify-end gap-1.5">
+      <div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0">
         <button
           type="button"
           onClick={onToggleLike}
@@ -115,7 +115,7 @@ export function TrackRow({
           className={`w-7 h-7 rounded-full flex items-center justify-center transition-opacity ${
             isLiked
               ? 'text-[#38BDF8] opacity-100'
-              : 'text-[#8FA8C8] hover:text-[#F0F6FF] opacity-0 group-hover:opacity-100 focus:opacity-100'
+              : 'text-[#8FA8C8] hover:text-[#F0F6FF] opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100'
           }`}
         >
           {isLiked ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : <Plus className="w-3.5 h-3.5" />}
@@ -136,7 +136,7 @@ export function TrackRow({
           onClick={onAddToPlaylist}
           aria-label={`Add ${track.title} to playlist`}
           title="Add to playlist"
-          className="px-2.5 py-1 rounded-full text-[11px] font-medium text-[#8FA8C8] hover:text-[#F0F6FF] hover:bg-white/[0.08] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity whitespace-nowrap"
+          className="hidden sm:inline-flex px-2.5 py-1 rounded-full text-[11px] font-medium text-[#8FA8C8] hover:text-[#F0F6FF] hover:bg-white/[0.08] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity whitespace-nowrap"
         >
           + Playlist
         </button>
@@ -147,13 +147,13 @@ export function TrackRow({
             onClick={onRemoveFromPlaylist}
             aria-label={`Remove ${track.title} from playlist`}
             title="Remove"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[#8FA8C8] hover:text-rose-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[#8FA8C8] hover:text-rose-400 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
         )}
 
-        <span className="text-xs font-mono-tabular text-[#8FA8C8] w-10 text-right">
+        <span className="text-xs font-mono-tabular text-[#8FA8C8] w-10 text-right shrink-0">
           {track.duration}
         </span>
       </div>

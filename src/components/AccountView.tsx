@@ -279,7 +279,7 @@ export function AccountView({
             <p className="text-xs font-semibold uppercase tracking-wider text-[#93C5FD]">
               Profile
             </p>
-            <h1 className="font-display font-extrabold text-3xl sm:text-5xl lg:text-6xl text-[#F0F6FF] tracking-tight leading-none truncate">
+            <h1 className="font-display font-extrabold text-2xl sm:text-5xl lg:text-6xl text-[#F0F6FF] tracking-tight leading-tight break-words">
               {user.name}
             </h1>
 
@@ -318,7 +318,7 @@ export function AccountView({
               </button>
             </div>
 
-            <p className="text-xs text-[#8FA8C8] truncate">
+            <p className="text-xs text-[#8FA8C8] break-words line-clamp-2">
               {user.handle}
               {user.email ? ` · ${user.email}` : ''}
               {user.bio ? ` · ${user.bio}` : ''}
@@ -328,10 +328,10 @@ export function AccountView({
       </section>
 
       {/* Main Content */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 space-y-9">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 space-y-8">
         {/* Action Bar with Titik 3 (···) Menu */}
-        <div className="flex items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-3 relative" ref={menuRef}>
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 relative" ref={menuRef}>
             <button
               type="button"
               onClick={() => setMenuOpen((o) => !o)}

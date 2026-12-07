@@ -98,7 +98,7 @@ export function DetailView({
   return (
     <div className="pb-10">
       {/* Header Banner with Ambient Artwork Glow */}
-      <div className="relative overflow-hidden bg-gradient-to-b from-[#1A3566]/70 via-[#0E1E3B]/50 to-transparent px-6 pt-8 pb-6">
+      <div className="relative overflow-hidden bg-gradient-to-b from-[#1A3566]/70 via-[#0E1E3B]/50 to-transparent px-4 sm:px-6 pt-6 sm:pt-8 pb-6">
         {backdropSrc && (
           <img
             src={backdropSrc}
@@ -132,14 +132,14 @@ export function DetailView({
             <p className="text-xs font-semibold uppercase tracking-wider text-[#93C5FD]">
               {isLikedCollection ? 'Playlist' : detail.id.startsWith('MPRE') ? 'Album' : 'Playlist'}
             </p>
-            <h1 className="font-display font-extrabold text-3xl md:text-5xl text-[#F0F6FF] tracking-tight break-words">
+            <h1 className="font-display font-extrabold text-2xl sm:text-3xl md:text-5xl text-[#F0F6FF] tracking-tight break-words">
               {detail.title}
             </h1>
             {detail.description && (
               <p className="text-sm text-[#8FA8C8] line-clamp-2 max-w-2xl">{detail.description}</p>
             )}
-            <div className="flex items-center gap-2 text-xs text-[#BAE6FD] pt-1 font-mono-tabular">
-              <span className="font-semibold text-[#F0F6FF]">{detail.creator}</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#BAE6FD] pt-1 font-mono-tabular">
+              <span className="font-semibold text-[#F0F6FF] truncate max-w-full">{detail.creator}</span>
               <span aria-hidden="true">·</span>
               <span>
                 {detail.trackCount} {detail.trackCount === 1 ? 'song' : 'songs'}
@@ -152,7 +152,7 @@ export function DetailView({
       </div>
 
       {/* Action Bar */}
-      <div className="px-6 py-4 flex items-center gap-3 flex-wrap">
+      <div className="px-4 sm:px-6 py-4 flex items-center gap-2.5 sm:gap-3 flex-wrap">
         <button
           type="button"
           disabled={detail.tracks.length === 0}
@@ -209,7 +209,7 @@ export function DetailView({
       </div>
 
       {/* Track Table Header */}
-      <div className="px-6">
+      <div className="px-4 sm:px-6">
         {detail.tracks.length === 0 ? (
           <div className="py-12 text-center border-t border-white/[0.07] space-y-2">
             <p className="text-sm font-medium text-[#F0F6FF]">This playlist has no tracks yet</p>
@@ -219,7 +219,7 @@ export function DetailView({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-[28px_minmax(0,1.6fr)_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 border-b border-white/[0.07] text-xs font-medium text-[#8FA8C8] mb-2">
+            <div className="grid grid-cols-[24px_minmax(0,1fr)_auto] md:grid-cols-[28px_minmax(0,1.6fr)_minmax(0,1fr)_auto] items-center gap-2.5 sm:gap-3 px-2.5 sm:px-3 py-2 border-b border-white/[0.07] text-xs font-medium text-[#8FA8C8] mb-2">
               <span className="text-center">#</span>
               <span>Title</span>
               <span className="hidden md:block">Album</span>

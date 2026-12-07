@@ -313,15 +313,15 @@ export function SearchView({
                   className="w-24 h-24 shadow-[0_12px_32px_rgba(2,6,23,0.7)]"
                   rounded="xl"
                 />
-                <div>
+                <div className="pr-14 min-w-0">
                   <button
                     type="button"
                     onClick={() => onPlayTrack(topSong, results.songs)}
-                    className="font-display font-extrabold text-2xl text-[#F0F6FF] hover:underline text-left block truncate max-w-full tracking-tight"
+                    className="font-display font-extrabold text-xl sm:text-2xl text-[#F0F6FF] hover:underline text-left block truncate max-w-full tracking-tight"
                   >
                     {topSong.title}
                   </button>
-                  <p className="text-xs text-[#8FA8C8] mt-1">
+                  <p className="text-xs text-[#8FA8C8] mt-1 truncate">
                     Song · {topSong.artist} · {topSong.duration}
                   </p>
                 </div>
@@ -329,7 +329,7 @@ export function SearchView({
                   type="button"
                   onClick={() => onPlayTrack(topSong, results.songs)}
                   aria-label={`Play top result ${topSong.title}`}
-                  className="absolute right-5 bottom-5 w-11 h-11 rounded-full bg-[#38BDF8] text-[#040812] flex items-center justify-center shadow-[0_8px_24px_rgba(56,189,248,0.45)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all"
+                  className="absolute right-5 bottom-5 w-11 h-11 rounded-full bg-[#38BDF8] text-[#040812] flex items-center justify-center shadow-[0_8px_24px_rgba(56,189,248,0.45)] opacity-95 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-all"
                 >
                   <Play className="w-5 h-5 fill-current ml-0.5" />
                 </button>

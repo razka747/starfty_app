@@ -124,7 +124,7 @@ export function TrendingBanner({
             <button
               type="button"
               onClick={() => onPlayAll(topTen)}
-              className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] ring-1 ring-inset ring-white/[0.12] text-xs font-semibold text-[#F0F6FF] transition-colors whitespace-nowrap active:scale-[0.97]"
+              className="min-h-[34px] sm:min-h-[36px] px-3 sm:px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] ring-1 ring-inset ring-white/[0.12] text-[11px] sm:text-xs font-semibold text-[#F0F6FF] transition-colors whitespace-nowrap active:scale-[0.97]"
             >
               Play Top 10
             </button>
@@ -132,7 +132,7 @@ export function TrendingBanner({
               type="button"
               onClick={goPrev}
               aria-label="Previous trending track"
-              className="w-9 h-9 min-w-[40px] min-h-[40px] rounded-full bg-white/[0.07] hover:bg-white/[0.15] text-[#F0F6FF] flex items-center justify-center transition-colors active:scale-95"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.07] hover:bg-white/[0.15] text-[#F0F6FF] flex items-center justify-center transition-colors active:scale-95"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -140,7 +140,7 @@ export function TrendingBanner({
               type="button"
               onClick={goNext}
               aria-label="Next trending track"
-              className="w-9 h-9 min-w-[40px] min-h-[40px] rounded-full bg-white/[0.07] hover:bg-white/[0.15] text-[#F0F6FF] flex items-center justify-center transition-colors active:scale-95"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.07] hover:bg-white/[0.15] text-[#F0F6FF] flex items-center justify-center transition-colors active:scale-95"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -149,7 +149,7 @@ export function TrendingBanner({
 
         {/* Main Featured Track Showcase */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4 sm:gap-5 min-w-0">
+          <div className="flex items-center gap-3.5 sm:gap-5 min-w-0">
             <div className="relative shrink-0">
               <AlbumArt
                 src={activeTrack.thumbnail}
@@ -174,8 +174,8 @@ export function TrendingBanner({
               )}
             </div>
 
-            <div className="min-w-0 space-y-1.5">
-              <h2 className="font-display font-extrabold text-xl sm:text-3xl md:text-[34px] text-[#F0F6FF] tracking-tight leading-[1.1] line-clamp-2 [text-wrap:balance]">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <h2 className="font-display font-extrabold text-lg sm:text-3xl md:text-[34px] text-[#F0F6FF] tracking-tight leading-[1.15] line-clamp-2 [text-wrap:balance]">
                 {activeTrack.title}
               </h2>
               <p className="text-xs sm:text-sm text-[#BAE6FD]/90 truncate">
@@ -187,7 +187,7 @@ export function TrendingBanner({
           </div>
 
           {/* Primary Actions */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onPlayTrack(activeTrack, topTen)}
