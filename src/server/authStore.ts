@@ -560,6 +560,16 @@ export class AuthStore {
     this.saveLocalDb();
   }
 
+  private revokeOtherSessions(userId: string, keepToken?: string | null): void {
+    const before = this.db.sessions.length;
+    this.db.sessions = this.db.sessions.filter(
+      (s) => s.userId !== userId || (keepToken ? s.token === keepToken : false)
+    );
+    if (this.db.sessions.length !== before) {
+      this.saveLocalDb();
+    }
+  }
+
   async registerEmail(input: {
     name: string;
     email: string;
@@ -575,8 +585,8 @@ export class AuthStore {
     if (!isValidEmailInput(email)) {
       throw new AuthStoreError(400, 'Format email tidak valid.');
     }
-    if (!password || password.length < 8) {
-      throw new AuthStoreError(400, 'Password minimal 8 karakter.');
+    if (!password || password.length < 8 || password.length > 128) {
+      throw new AuthStoreError(400, 'Password harus 8 hingga 128 karakter.');
     }
     if (email === this.adminEmailHint) {
       throw new AuthStoreError(409, 'Email ini sudah terdaftar. Silakan masuk.');
@@ -623,7 +633,7 @@ export class AuthStore {
     const email = normalizeEmailInput(input.email);
     const password = input.password;
 
-    if (!isValidEmailInput(email) || !password) {
+    if (!isValidEmailInput(email) || !password || password.length > 128) {
       throw new AuthStoreError(400, 'Masukkan email dan password yang valid.');
     }
 
@@ -721,10 +731,16 @@ export class AuthStore {
         verifiedAdminClaim = true;
       }
     } else {
-      // Preview fallback Google sign-in (strictly role: 'user' unless verified via Supabase)
+      if (this.supabase || process.env.NODE_ENV === 'production') {
+        throw new AuthStoreError(401, 'Autentikasi Google memerlukan token sesi yang valid.');
+      }
+      // Local dev preview fallback Google sign-in (never allowed for admin or password-protected accounts)
       email = normalizeEmailInput(input.email ?? '');
       if (!isValidEmailInput(email)) {
         throw new AuthStoreError(400, 'Masukkan email akun Google yang valid.');
+      }
+      if (email === this.adminEmailHint) {
+        throw new AuthStoreError(401, 'Akun admin wajib masuk menggunakan Email dan Password.');
       }
       name = (input.name ?? '').trim().slice(0, 40) || email.split('@')[0];
       const rawAvatar = (input.avatarUrl ?? '').trim();
@@ -734,6 +750,9 @@ export class AuthStore {
     let profile = authId ? await this.findProfileByAuthId(authId) : null;
     if (!profile) {
       profile = await this.findProfileByEmail(email);
+      if (profile && !authId && (profile.role === 'admin' || profile.passwordHash)) {
+        throw new AuthStoreError(401, 'Akun ini dilindungi password. Silakan masuk menggunakan Email dan Password.');
+      }
     }
 
     if (!profile) {
@@ -837,35 +856,30 @@ export class AuthStore {
   }
 
   async resetPassword(input: {
-    userId?: string;
-    email?: string;
+    userId: string;
     currentPassword?: string;
     newPassword: string;
+    currentSessionToken?: string | null;
   }): Promise<void> {
-    if (!input.newPassword || input.newPassword.length < 8) {
-      throw new AuthStoreError(400, 'Password baru minimal 8 karakter.');
+    if (!input.userId) {
+      throw new AuthStoreError(401, 'Sesi login aktif diperlukan untuk mengubah password.');
+    }
+    if (!input.newPassword || input.newPassword.length < 8 || input.newPassword.length > 128) {
+      throw new AuthStoreError(400, 'Password baru harus 8 hingga 128 karakter.');
     }
 
-    let profile: StoredProfile | null = null;
-    if (input.userId) {
-      profile = await this.findProfileById(input.userId);
-      if (!profile) throw new AuthStoreError(404, 'Akun tidak ditemukan.');
-      if (profile.passwordHash) {
-        if (!input.currentPassword || !verifyPassword(input.currentPassword, profile.passwordHash)) {
-          throw new AuthStoreError(401, 'Password saat ini salah.');
-        }
+    const profile = await this.findProfileById(input.userId);
+    if (!profile) {
+      throw new AuthStoreError(404, 'Akun tidak ditemukan.');
+    }
+    if (profile.passwordHash) {
+      if (
+        !input.currentPassword ||
+        input.currentPassword.length > 128 ||
+        !verifyPassword(input.currentPassword, profile.passwordHash)
+      ) {
+        throw new AuthStoreError(401, 'Password saat ini salah.');
       }
-    } else if (input.email) {
-      const normalized = normalizeEmailInput(input.email);
-      if (!isValidEmailInput(normalized)) {
-        throw new AuthStoreError(400, 'Format email tidak valid.');
-      }
-      profile = await this.findProfileByEmail(normalized);
-      if (!profile) {
-        throw new AuthStoreError(404, 'Email belum terdaftar di Starfty.');
-      }
-    } else {
-      throw new AuthStoreError(400, 'Email atau sesi aktif diperlukan untuk reset password.');
     }
 
     const nextHash = hashPassword(input.newPassword);
@@ -876,17 +890,19 @@ export class AuthStore {
         .update({ password_hash: nextHash, updated_at: now })
         .eq('id', profile.id);
       if (error) throw new AuthStoreError(400, error.message);
+      this.revokeOtherSessions(profile.id, input.currentSessionToken);
       return;
     }
 
     profile.passwordHash = nextHash;
     profile.updatedAt = now;
+    this.revokeOtherSessions(profile.id, input.currentSessionToken);
     this.saveLocalDb();
   }
 
   async changeEmail(
     userId: string,
-    input: { newEmail: string; currentPassword?: string }
+    input: { newEmail: string; currentPassword?: string; currentSessionToken?: string | null }
   ): Promise<AuthUser> {
     const profile = await this.findProfileById(userId);
     if (!profile) throw new AuthStoreError(404, 'Akun tidak ditemukan.');
@@ -895,8 +911,15 @@ export class AuthStore {
     if (!isValidEmailInput(nextEmail)) {
       throw new AuthStoreError(400, 'Format email baru tidak valid.');
     }
+    if (nextEmail === this.adminEmailHint && profile.role !== 'admin') {
+      throw new AuthStoreError(403, 'Email tersebut tidak tersedia.');
+    }
     if (profile.passwordHash) {
-      if (!input.currentPassword || !verifyPassword(input.currentPassword, profile.passwordHash)) {
+      if (
+        !input.currentPassword ||
+        input.currentPassword.length > 128 ||
+        !verifyPassword(input.currentPassword, profile.passwordHash)
+      ) {
         throw new AuthStoreError(401, 'Konfirmasi password saat ini salah.');
       }
     }
@@ -915,11 +938,13 @@ export class AuthStore {
         .select('*')
         .single();
       if (error || !data) throw new AuthStoreError(400, error?.message || 'Gagal mengganti email.');
+      this.revokeOtherSessions(profile.id, input.currentSessionToken);
       return this.toAuthUser(this.mapSupabaseProfile(data));
     }
 
     profile.email = nextEmail;
     profile.updatedAt = now;
+    this.revokeOtherSessions(profile.id, input.currentSessionToken);
     this.saveLocalDb();
     return this.toAuthUser(profile);
   }
