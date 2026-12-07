@@ -20,6 +20,7 @@ interface AuthViewProps {
     settings: AppServiceSettings;
     sessionToken?: string;
     message: string;
+    redirectToPrevious?: boolean;
   }) => void;
   onBackHome: () => void;
 }
@@ -111,6 +112,7 @@ export function AuthView({
       settings: data.settings,
       sessionToken: data.sessionToken,
       message: `Masuk dengan Google (${data.user.email})`,
+      redirectToPrevious: true,
     });
   };
 
@@ -234,6 +236,7 @@ export function AuthView({
         settings: data.settings,
         sessionToken: data.sessionToken,
         message: `Masuk dengan Google (${data.user.email})`,
+        redirectToPrevious: true,
       });
     } catch {
       setError('Gagal terhubung ke layanan Google.');

@@ -109,6 +109,23 @@ const INITIAL_TRACK: Track = {
     'https://yt3.googleusercontent.com/EVhlZ1_QvtFXZeDM5o8oaHak_yJn-qVB7aEK1AkmOQED-Eyq7QFaUokrjIV_7o7R8ypomDt5c5YsH6db=w544-h544-l90-rj',
 };
 
+const LAST_ROUTE_SESSION_KEY = 'starfty_last_route_v1';
+
+function readLastNonAuthRoute(): Route {
+  if (typeof window === 'undefined') return { view: 'home' };
+  try {
+    const raw = window.sessionStorage.getItem(LAST_ROUTE_SESSION_KEY);
+    if (!raw) return { view: 'home' };
+    const parsed = JSON.parse(raw) as Route;
+    if (parsed && parsed.view && parsed.view !== 'login' && parsed.view !== 'register') {
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { view: 'home' };
+}
+
 export default function App() {
   // Atomic navigation history
   const [navState, setNavState] = useState<{ history: Route[]; index: number }>({
@@ -116,6 +133,15 @@ export default function App() {
     index: 0,
   });
   const currentRoute = navState.history[navState.index] ?? { view: 'home' };
+
+  useEffect(() => {
+    if (currentRoute.view === 'login' || currentRoute.view === 'register') return;
+    try {
+      window.sessionStorage.setItem(LAST_ROUTE_SESSION_KEY, JSON.stringify(currentRoute));
+    } catch {
+      // ignore storage errors
+    }
+  }, [currentRoute]);
 
   // Library state (persisted)
   const [likedTracks, setLikedTracks] = useState<Track[]>(() =>
@@ -315,6 +341,9 @@ export default function App() {
         }
 
         if (supabaseClient) {
+          const isOAuthCallback =
+            window.location.hash.includes('access_token=') ||
+            window.location.search.includes('code=');
           const sbSessionPromise = supabaseClient.auth.getSession().catch(() => null);
           const sbTimeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000));
           const sbResult = await Promise.race([sbSessionPromise, sbTimeout]);
@@ -328,13 +357,23 @@ export default function App() {
               const payload = await googleRes.json();
               if (payload.sessionToken) setInMemorySessionToken(payload.sessionToken);
               setCurrentUser(payload.user);
+              if (payload.user) {
+                setUserProfile({
+                  name: payload.user.name,
+                  handle: payload.user.handle,
+                  bio: payload.user.bio,
+                  avatarUrl: payload.user.avatarUrl,
+                });
+              }
               if (payload.settings) {
                 setBackgroundKeepAlive(payload.settings.backgroundKeepAlive);
                 setAutoRadio(payload.settings.autoRadio);
               }
-              if (window.location.hash.includes('access_token=') || window.location.search.includes('code=')) {
-                window.history.replaceState(null, '', '/#account');
-                setCurrentRoute({ view: 'account' });
+              if (isOAuthCallback) {
+                const previousRoute = readLastNonAuthRoute();
+                window.history.replaceState(null, '', window.location.pathname || '/');
+                setNavState({ history: [previousRoute], index: 0 });
+                showToast(`Masuk dengan Google (${payload.user.email})`);
               }
             }
           }
@@ -931,6 +970,7 @@ export default function App() {
       settings: AppServiceSettings;
       sessionToken?: string;
       message: string;
+      redirectToPrevious?: boolean;
     }) => {
       if (payload.sessionToken) {
         setInMemorySessionToken(payload.sessionToken);
@@ -946,10 +986,22 @@ export default function App() {
         setBackgroundKeepAlive(payload.settings.backgroundKeepAlive);
         setAutoRadio(payload.settings.autoRadio);
       }
-      navigate({ view: 'account' });
+      if (payload.redirectToPrevious) {
+        let targetRoute: Route = readLastNonAuthRoute();
+        for (let i = navState.index; i >= 0; i--) {
+          const candidate = navState.history[i];
+          if (candidate && candidate.view !== 'login' && candidate.view !== 'register') {
+            targetRoute = candidate;
+            break;
+          }
+        }
+        navigate(targetRoute);
+      } else {
+        navigate({ view: 'account' });
+      }
       showToast(payload.message);
     },
-    [navigate, showToast]
+    [navigate, navState, showToast]
   );
 
   const handleLogout = useCallback(async () => {
