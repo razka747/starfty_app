@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   KeyRound,
@@ -48,6 +48,14 @@ export function AuthView({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const oauthCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      oauthCleanupRef.current?.();
+      oauthCleanupRef.current = null;
+    };
+  }, []);
 
   const resetMessages = () => {
     setError(null);
@@ -88,18 +96,120 @@ export function AuthView({
     }
   };
 
+  const completeSupabaseGoogleLogin = async (accessToken: string) => {
+    const res = await apiFetch('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ supabaseAccessToken: accessToken }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || 'Gagal masuk dengan Google.');
+      return;
+    }
+    onAuthSuccess({
+      user: data.user,
+      settings: data.settings,
+      sessionToken: data.sessionToken,
+      message: `Masuk dengan Google (${data.user.email})`,
+    });
+  };
+
   const handleGoogleTrigger = async () => {
     resetMessages();
     if (supabaseClient && supabaseConfigured) {
       setLoading(true);
-      const { error: oauthErr } = await supabaseClient.auth.signInWithOAuth({
+      const { data, error: oauthErr } = await supabaseClient.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: window.location.origin },
+        options: {
+          redirectTo: `${window.location.origin}/?oauth_popup=1`,
+          skipBrowserRedirect: true,
+          queryParams: { prompt: 'select_account' },
+        },
       });
-      setLoading(false);
-      if (oauthErr) {
-        setError(oauthErr.message);
+      if (oauthErr || !data?.url) {
+        setLoading(false);
+        setError(oauthErr?.message || 'Gagal membuka login Google.');
+        return;
       }
+
+      const width = 500;
+      const height = 640;
+      const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2));
+      const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2));
+      const popup = window.open(
+        data.url,
+        'starfty-google-oauth',
+        `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
+      );
+
+      // If browser blocks popups, fall back to redirect with explicit account selection
+      if (!popup || popup.closed) {
+        const { data: redirectData, error: redirectErr } = await supabaseClient.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: window.location.origin,
+            skipBrowserRedirect: true,
+            queryParams: { prompt: 'select_account' },
+          },
+        });
+        if (redirectErr || !redirectData?.url) {
+          setLoading(false);
+          setError(redirectErr?.message || 'Popup diblokir browser. Izinkan popup lalu coba lagi.');
+          return;
+        }
+        window.location.assign(redirectData.url);
+        return;
+      }
+
+      oauthCleanupRef.current?.();
+      let finished = false;
+      const cleanup = () => {
+        window.removeEventListener('message', onMessage);
+        window.clearInterval(pollTimer);
+        if (oauthCleanupRef.current === cleanup) {
+          oauthCleanupRef.current = null;
+        }
+      };
+      oauthCleanupRef.current = cleanup;
+
+      const onMessage = async (event: MessageEvent) => {
+        if (event.origin !== window.location.origin) return;
+        const msg = event.data as { type?: string; accessToken?: string; error?: string } | null;
+        if (!msg || msg.type !== 'starfty-google-oauth') return;
+        finished = true;
+        cleanup();
+        try {
+          if (msg.error || !msg.accessToken) {
+            setError(msg.error || 'Login Google dibatalkan.');
+            return;
+          }
+          await completeSupabaseGoogleLogin(msg.accessToken);
+        } catch {
+          setError('Gagal menyelesaikan login Google.');
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      window.addEventListener('message', onMessage);
+      const pollTimer = window.setInterval(async () => {
+        if (finished) return;
+        if (popup.closed) {
+          finished = true;
+          cleanup();
+          try {
+            const sess = await supabaseClient!.auth.getSession();
+            const token = sess.data.session?.access_token;
+            if (token) {
+              await completeSupabaseGoogleLogin(token);
+            }
+          } catch {
+            // user closed popup before finishing
+          } finally {
+            setLoading(false);
+          }
+        }
+      }, 400);
       return;
     }
     setShowGoogleFallback((v) => !v);
@@ -201,11 +311,10 @@ export function AuthView({
                 resetMessages();
                 onSwitchMode('login');
               }}
-              className={`min-h-[34px] rounded-lg text-xs font-semibold transition-all ${
-                mode === 'login'
+              className={`min-h-[34px] rounded-lg text-xs font-semibold transition-all ${mode === 'login'
                   ? 'bg-[#F0F6FF] text-[#040812] shadow-sm'
                   : 'text-[#8FA8C8] hover:text-[#F0F6FF]'
-              }`}
+                }`}
             >
               Masuk
             </button>
@@ -215,11 +324,10 @@ export function AuthView({
                 resetMessages();
                 onSwitchMode('register');
               }}
-              className={`min-h-[34px] rounded-lg text-xs font-semibold transition-all ${
-                mode === 'register'
+              className={`min-h-[34px] rounded-lg text-xs font-semibold transition-all ${mode === 'register'
                   ? 'bg-[#F0F6FF] text-[#040812] shadow-sm'
                   : 'text-[#8FA8C8] hover:text-[#F0F6FF]'
-              }`}
+                }`}
             >
               Register
             </button>
@@ -316,96 +424,96 @@ export function AuthView({
 
           {/* Email Form */}
           <form onSubmit={handleEmailSubmit} className="space-y-2.5">
-              {mode === 'register' && (
-                <div>
-                  <label htmlFor="auth-name" className="block text-xs font-medium text-[#8FA8C8] mb-1">
-                    Nama Profil
-                  </label>
-                  <input
-                    id="auth-name"
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={40}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Contoh: Anom"
-                    className={inputClass}
-                  />
-                </div>
-              )}
-
+            {mode === 'register' && (
               <div>
-                <label htmlFor="auth-email" className="block text-xs font-medium text-[#8FA8C8] mb-1">
-                  Email
+                <label htmlFor="auth-name" className="block text-xs font-medium text-[#8FA8C8] mb-1">
+                  Nama Profil
                 </label>
                 <input
-                  id="auth-email"
-                  type="email"
+                  id="auth-name"
+                  type="text"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nama@email.com"
+                  minLength={2}
+                  maxLength={40}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Contoh: Anom"
                   className={inputClass}
                 />
               </div>
+            )}
 
+            <div>
+              <label htmlFor="auth-email" className="block text-xs font-medium text-[#8FA8C8] mb-1">
+                Email
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@email.com"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="auth-password" className="block text-xs font-medium text-[#8FA8C8] mb-1">
+                Password
+              </label>
+              <PasswordInput
+                id="auth-password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimal 8 karakter"
+                className={inputClass}
+              />
+            </div>
+
+            {mode === 'register' && (
               <div>
-                <label htmlFor="auth-password" className="block text-xs font-medium text-[#8FA8C8] mb-1">
-                  Password
+                <label
+                  htmlFor="auth-confirm-password"
+                  className="block text-xs font-medium text-[#8FA8C8] mb-1"
+                >
+                  Konfirmasi Password
                 </label>
                 <PasswordInput
-                  id="auth-password"
+                  id="auth-confirm-password"
                   required
                   minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimal 8 karakter"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Ulangi password"
                   className={inputClass}
                 />
               </div>
+            )}
 
-              {mode === 'register' && (
-                <div>
-                  <label
-                    htmlFor="auth-confirm-password"
-                    className="block text-xs font-medium text-[#8FA8C8] mb-1"
-                  >
-                    Konfirmasi Password
-                  </label>
-                  <PasswordInput
-                    id="auth-confirm-password"
-                    required
-                    minLength={8}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ulangi password"
-                    className={inputClass}
-                  />
-                </div>
-              )}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full min-h-[42px] rounded-full bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#040812] text-sm font-bold flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(56,189,248,0.3)] transition-all active:scale-[0.98] disabled:opacity-50"
+            >
+              {mode === 'register' && <UserPlus className="w-4 h-4" />}
+              <span>{loading ? 'Memproses...' : mode === 'login' ? 'Masuk' : 'Daftar Sekarang'}</span>
+            </button>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full min-h-[42px] rounded-full bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#040812] text-sm font-bold flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(56,189,248,0.3)] transition-all active:scale-[0.98] disabled:opacity-50"
-              >
-                {mode === 'register' && <UserPlus className="w-4 h-4" />}
-                <span>{loading ? 'Memproses...' : mode === 'login' ? 'Masuk' : 'Daftar Sekarang'}</span>
-              </button>
-
-              {mode === 'login' && (
-                <div className="text-center">
-                  <button
-                    type="button"
-                    onClick={() => setShowResetPanel((v) => !v)}
-                    className="text-xs text-[#93C5FD] hover:text-[#38BDF8] transition-colors inline-flex items-center gap-1"
-                  >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    <span>Lupa atau Reset Password?</span>
-                  </button>
-                </div>
-              )}
+            {mode === 'login' && (
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowResetPanel((v) => !v)}
+                  className="text-xs text-[#93C5FD] hover:text-[#38BDF8] transition-colors inline-flex items-center gap-1"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Lupa atau Reset Password?</span>
+                </button>
+              </div>
+            )}
           </form>
 
           {/* Reset password quick form */}

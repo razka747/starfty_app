@@ -48,14 +48,34 @@ function buildStarShards(): { shards: StarShard[]; outlinePoints: string } {
 
 const { shards: STAR_SHARDS, outlinePoints: STAR_OUTLINE_POINTS } = buildStarShards();
 
+const INTRO_SESSION_KEY = 'starfty_intro_shown_v1';
+
+function shouldSkipIntro(): boolean {
+  if (typeof window === 'undefined') return true;
+  if (window.location.search.includes('oauth_popup=1')) return true;
+  try {
+    return window.sessionStorage.getItem(INTRO_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Full-screen Lunar Blue splash showing 5 star shards flying together
- * and locking into the unified Starfty star emblem on app entry.
+ * and locking into the unified Starfty star emblem once per app session.
  */
 export function IntroSplash() {
-  const [phase, setPhase] = useState<'visible' | 'fading' | 'done'>('visible');
+  const [phase, setPhase] = useState<'visible' | 'fading' | 'done'>(() =>
+    shouldSkipIntro() ? 'done' : 'visible'
+  );
 
   useEffect(() => {
+    if (phase !== 'visible') return;
+    try {
+      window.sessionStorage.setItem(INTRO_SESSION_KEY, '1');
+    } catch {
+      // ignore storage restriction
+    }
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const holdMs = reducedMotion ? 700 : 2450;
 
@@ -66,7 +86,7 @@ export function IntroSplash() {
     return () => {
       window.clearTimeout(fadeTimer);
     };
-  }, []);
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== 'fading') return;

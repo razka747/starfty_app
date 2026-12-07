@@ -258,6 +258,62 @@ export default function App() {
     let active = true;
     const hydrate = async () => {
       try {
+        // Complete popup OAuth handoff and close popup cleanly without navigating main window first
+        if (
+          supabaseClient &&
+          typeof window !== 'undefined' &&
+          window.opener &&
+          window.location.search.includes('oauth_popup=1')
+        ) {
+          const urlParams = new URLSearchParams(window.location.search);
+          const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+          const oauthErr =
+            urlParams.get('error_description') ||
+            urlParams.get('error') ||
+            hashParams.get('error_description') ||
+            hashParams.get('error');
+
+          if (oauthErr) {
+            window.opener.postMessage(
+              { type: 'starfty-google-oauth', error: oauthErr },
+              window.location.origin
+            );
+            window.close();
+            return;
+          }
+
+          let sbToken: string | undefined;
+          const initial = await supabaseClient.auth.getSession().catch(() => null);
+          sbToken = initial?.data?.session?.access_token;
+
+          if (!sbToken) {
+            sbToken = await new Promise<string | undefined>((resolve) => {
+              const timeout = window.setTimeout(() => {
+                sub?.data.subscription.unsubscribe();
+                resolve(undefined);
+              }, 4000);
+              const sub = supabaseClient!.auth.onAuthStateChange((_evt, sess) => {
+                if (sess?.access_token) {
+                  window.clearTimeout(timeout);
+                  sub.data.subscription.unsubscribe();
+                  resolve(sess.access_token);
+                }
+              });
+            });
+          }
+
+          window.opener.postMessage(
+            {
+              type: 'starfty-google-oauth',
+              accessToken: sbToken,
+              error: sbToken ? undefined : 'Sesi Google tidak ditemukan.',
+            },
+            window.location.origin
+          );
+          window.close();
+          return;
+        }
+
         if (supabaseClient) {
           const sbSessionPromise = supabaseClient.auth.getSession().catch(() => null);
           const sbTimeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000));
@@ -275,6 +331,10 @@ export default function App() {
               if (payload.settings) {
                 setBackgroundKeepAlive(payload.settings.backgroundKeepAlive);
                 setAutoRadio(payload.settings.autoRadio);
+              }
+              if (window.location.hash.includes('access_token=') || window.location.search.includes('code=')) {
+                window.history.replaceState(null, '', '/#account');
+                setCurrentRoute({ view: 'account' });
               }
             }
           }
@@ -895,11 +955,11 @@ export default function App() {
   const handleLogout = useCallback(async () => {
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' });
-      if (supabaseClient) {
-        await supabaseClient.auth.signOut();
-      }
     } catch {
       // ignore network issues
+    }
+    if (supabaseClient) {
+      await supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});
     }
     setInMemorySessionToken(null);
     setCurrentUser(null);
