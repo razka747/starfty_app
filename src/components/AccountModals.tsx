@@ -11,7 +11,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { apiFetch } from '../lib/supabase';
+import { apiFetch, setInMemorySessionToken } from '../lib/supabase';
 import type { AuthUser, FollowSummary } from '../types/music';
 import { getAccountInitial, getImageSrc } from '../utils/playerState';
 import { PasswordInput } from './PasswordInput';
@@ -256,6 +256,9 @@ export function AccountSettingsModal({
         setError(data.error || 'Gagal mengganti password.');
         return;
       }
+      if (data.sessionToken) {
+        setInMemorySessionToken(data.sessionToken);
+      }
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -282,6 +285,9 @@ export function AccountSettingsModal({
       if (!res.ok) {
         setError(data.error || 'Gagal mengganti email.');
         return;
+      }
+      if (data.sessionToken) {
+        setInMemorySessionToken(data.sessionToken);
       }
       onUserUpdated(data.user);
       setEmailConfirmPassword('');

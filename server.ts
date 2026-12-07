@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { authStore, AuthStoreError } from './src/server/authStore.ts';
 import { ytmCache } from './src/server/cache.ts';
 import {
+  buildFallbackHomeFeed,
   fetchArtist,
   fetchHomeFeed,
   fetchLyrics,
@@ -112,6 +113,15 @@ function setCachedImage(key: string, buf: Buffer, contentType: string): void {
   imageCacheBytes += buf.byteLength;
 }
 
+const ALLOWED_RASTER_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+]);
+
 async function fetchUpstreamImage(targetUrl: URL): Promise<{
   status: number;
   contentType?: string;
@@ -128,6 +138,7 @@ async function fetchUpstreamImage(targetUrl: URL): Promise<{
     };
     let upstream = await fetch(targetUrl.toString(), {
       headers,
+      redirect: 'manual',
       signal: controller.signal,
     });
 
@@ -142,12 +153,12 @@ async function fetchUpstreamImage(targetUrl: URL): Promise<{
         '/hqdefault.jpg'
       )}`;
       if (hqUrl !== targetUrl.toString()) {
-        upstream = await fetch(hqUrl, { headers, signal: controller.signal });
+        upstream = await fetch(hqUrl, { headers, redirect: 'manual', signal: controller.signal });
       }
       if (!upstream.ok) {
         const mqUrl = hqUrl.replace(/\/hqdefault\.jpg$/i, '/mqdefault.jpg');
         if (mqUrl !== hqUrl) {
-          upstream = await fetch(mqUrl, { headers, signal: controller.signal });
+          upstream = await fetch(mqUrl, { headers, redirect: 'manual', signal: controller.signal });
         }
       }
     } else if (
@@ -157,7 +168,7 @@ async function fetchUpstreamImage(targetUrl: URL): Promise<{
     ) {
       const fallbackPath = targetUrl.pathname.replace(/=w\d+-h\d+[^&\s]*/g, '=s544-c-k-c0x00ffffff-no-rj');
       const fallbackUrl = `https://${targetUrl.hostname}${fallbackPath}${targetUrl.search}`;
-      upstream = await fetch(fallbackUrl, { headers, signal: controller.signal });
+      upstream = await fetch(fallbackUrl, { headers, redirect: 'manual', signal: controller.signal });
     }
 
     if (!upstream.ok) {
@@ -168,16 +179,17 @@ async function fetchUpstreamImage(targetUrl: URL): Promise<{
       setCachedImage(targetUrl.toString(), fallbackSvg, 'image/svg+xml');
       return { status: 200, contentType: 'image/svg+xml', buf: fallbackSvg };
     }
-    const contentType = upstream.headers.get('content-type') || 'image/jpeg';
-    if (!contentType.startsWith('image/')) {
+    const rawContentType = upstream.headers.get('content-type') || 'image/jpeg';
+    const mimeType = rawContentType.split(';')[0].trim().toLowerCase();
+    if (!ALLOWED_RASTER_IMAGE_TYPES.has(mimeType)) {
       return { status: 415 };
     }
     const buf = Buffer.from(await upstream.arrayBuffer());
     if (buf.byteLength === 0 || buf.byteLength > IMG_MAX_SINGLE_BYTES) {
       return { status: 502 };
     }
-    setCachedImage(targetUrl.toString(), buf, contentType);
-    return { status: 200, contentType, buf };
+    setCachedImage(targetUrl.toString(), buf, mimeType);
+    return { status: 200, contentType: mimeType, buf };
   } catch {
     return { status: 502 };
   } finally {
@@ -221,7 +233,7 @@ function setSessionCookie(req: Request, res: Response, token: string): void {
   const isHttps = proto === 'https';
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
-    sameSite: isHttps ? 'none' : 'lax',
+    sameSite: 'lax',
     secure: isHttps,
     path: '/',
     maxAge: 1000 * 60 * 60 * 24 * 14,
@@ -233,7 +245,7 @@ function clearSessionCookie(req: Request, res: Response): void {
   const isHttps = proto === 'https';
   res.clearCookie(SESSION_COOKIE, {
     httpOnly: true,
-    sameSite: isHttps ? 'none' : 'lax',
+    sameSite: 'lax',
     secure: isHttps,
     path: '/',
   });
@@ -245,6 +257,49 @@ function requireCsrfHeader(req: Request, res: Response, next: NextFunction): voi
     res.status(403).json({ error: 'Permintaan tidak valid (missing CSRF header).' });
     return;
   }
+  const originHeader = req.headers.origin;
+  if (typeof originHeader === 'string' && originHeader.trim()) {
+    try {
+      const originHost = new URL(originHeader).host;
+      const reqHost = req.get('host');
+      const appUrlHost = process.env.APP_URL?.startsWith('http')
+        ? new URL(process.env.APP_URL).host
+        : null;
+      if (originHost !== reqHost && (!appUrlHost || originHost !== appUrlHost)) {
+        res.status(403).json({ error: 'Permintaan lintas origin tidak diizinkan.' });
+        return;
+      }
+    } catch {
+      res.status(403).json({ error: 'Origin permintaan tidak valid.' });
+      return;
+    }
+  }
+  next();
+}
+
+const authRateBuckets = new Map<string, number[]>();
+const AUTH_RATE_WINDOW_MS = 5 * 60 * 1000;
+const AUTH_RATE_MAX_REQUESTS = 15;
+
+function rateLimitAuth(req: Request, res: Response, next: NextFunction): void {
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const key = `${req.path}:${ip}`;
+  const now = Date.now();
+  const timestamps = (authRateBuckets.get(key) ?? []).filter((ts) => now - ts < AUTH_RATE_WINDOW_MS);
+  if (timestamps.length >= AUTH_RATE_MAX_REQUESTS) {
+    const oldest = timestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((AUTH_RATE_WINDOW_MS - (now - oldest)) / 1000));
+    res.setHeader('Retry-After', String(retryAfterSec));
+    res.status(429).json({
+      error: `Terlalu banyak percobaan. Silakan coba lagi dalam ${retryAfterSec} detik.`,
+    });
+    return;
+  }
+  timestamps.push(now);
+  if (authRateBuckets.size > 2000) {
+    authRateBuckets.clear();
+  }
+  authRateBuckets.set(key, timestamps);
   next();
 }
 
@@ -286,10 +341,20 @@ function handleAuthError(res: Response, err: unknown, fallbackMsg: string): void
   res.status(500).json({ error: fallbackMsg });
 }
 
-async function createApp() {
+export async function createApp(options: { serveStatic?: boolean } = {}) {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    const proto = req.headers['x-forwarded-proto'] || req.protocol;
+    if (process.env.NODE_ENV === 'production' && proto === 'https') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
   app.use(express.json({ limit: '64kb' }));
 
   // Public Supabase client config bootstrap (non-secret anon key only)
@@ -303,7 +368,7 @@ async function createApp() {
     }
   });
 
-  app.post('/api/auth/register', requireCsrfHeader, async (req, res) => {
+  app.post('/api/auth/register', requireCsrfHeader, rateLimitAuth, async (req, res) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const result = await authStore.registerEmail({
@@ -322,7 +387,7 @@ async function createApp() {
     }
   });
 
-  app.post('/api/auth/login', requireCsrfHeader, async (req, res) => {
+  app.post('/api/auth/login', requireCsrfHeader, rateLimitAuth, async (req, res) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const result = await authStore.loginEmail({
@@ -340,7 +405,7 @@ async function createApp() {
     }
   });
 
-  app.post('/api/auth/google', requireCsrfHeader, async (req, res) => {
+  app.post('/api/auth/google', requireCsrfHeader, rateLimitAuth, async (req, res) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const result = await authStore.loginGoogle({
@@ -383,33 +448,32 @@ async function createApp() {
     }
   });
 
-  app.post('/api/account/reset-password', requireCsrfHeader, async (req: AuthedRequest, res) => {
+  app.post('/api/account/reset-password', requireCsrfHeader, rateLimitAuth, requireAuth, async (req: AuthedRequest, res) => {
     try {
-      const token = extractSessionToken(req);
-      const session = await authStore.getSession(token);
       const body = (req.body ?? {}) as Record<string, unknown>;
-      await authStore.resetPassword({
-        userId: session.user?.id,
-        email: typeof body.email === 'string' ? body.email : undefined,
+      const result = await authStore.resetPassword({
+        userId: req.authUser!.id,
         currentPassword:
           typeof body.currentPassword === 'string' ? body.currentPassword : undefined,
         newPassword: String(body.newPassword ?? ''),
       });
-      res.json({ ok: true });
+      setSessionCookie(req, res, result.sessionToken);
+      res.json({ ok: true, sessionToken: result.sessionToken });
     } catch (err) {
       handleAuthError(res, err, 'Gagal memperbarui password.');
     }
   });
 
-  app.post('/api/account/change-email', requireCsrfHeader, requireAuth, async (req: AuthedRequest, res) => {
+  app.post('/api/account/change-email', requireCsrfHeader, rateLimitAuth, requireAuth, async (req: AuthedRequest, res) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
-      const user = await authStore.changeEmail(req.authUser!.id, {
+      const result = await authStore.changeEmail(req.authUser!.id, {
         newEmail: String(body.newEmail ?? ''),
         currentPassword:
           typeof body.currentPassword === 'string' ? body.currentPassword : undefined,
       });
-      res.json({ user });
+      setSessionCookie(req, res, result.sessionToken);
+      res.json({ user: result.user, sessionToken: result.sessionToken });
     } catch (err) {
       handleAuthError(res, err, 'Gagal mengganti email.');
     }
@@ -454,13 +518,13 @@ async function createApp() {
     res.json(ytmCache.getStats());
   });
 
-  // Home feed (cached 30m, 0 API tokens)
+  // Home feed (cached 30m, 0 API tokens, guaranteed resilient fallback for cloud hosts)
   app.get('/api/ytm/home', async (_req, res) => {
     try {
       const feed = await fetchHomeFeed();
       res.json(feed);
     } catch {
-      res.status(502).json({ error: 'Unable to reach Starfty home feed right now.' });
+      res.json(buildFallbackHomeFeed());
     }
   });
 
@@ -592,6 +656,8 @@ async function createApp() {
     if (cached) {
       res.setHeader('Content-Type', cached.contentType);
       res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', 'sandbox');
       res.send(cached.buf);
       return;
     }
@@ -612,36 +678,43 @@ async function createApp() {
 
     res.setHeader('Content-Type', result.contentType);
     res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', 'sandbox');
     res.send(result.buf);
   });
 
-  const isProd = process.env.NODE_ENV === 'production';
-  if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
+  const serveStatic = options.serveStatic ?? true;
+  if (serveStatic) {
+    const isProd = process.env.NODE_ENV === 'production';
+    if (!isProd) {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distDir = path.resolve(__dirname, 'dist');
+      app.use(express.static(distDir));
+      app.get('*', (_req, res) => {
+        res.sendFile(path.join(distDir, 'index.html'));
+      });
+    }
   }
 
   return app;
 }
 
-const PORT = Number(process.env.PORT) || 3000;
-createApp()
-  .then((app) => {
-    app.listen(PORT, '0.0.0.0', () => {
-      console.log(`Starfty server listening on http://localhost:${PORT}`);
+if (!process.env.VERCEL) {
+  const PORT = Number(process.env.PORT) || 3000;
+  createApp()
+    .then((app) => {
+      app.listen(PORT, '0.0.0.0', () => {
+        console.log(`Starfty server listening on http://localhost:${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to start Starfty server:', err);
+      process.exit(1);
     });
-  })
-  .catch((err) => {
-    console.error('Failed to start Starfty server:', err);
-    process.exit(1);
-  });
+}

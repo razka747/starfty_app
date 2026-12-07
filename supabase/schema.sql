@@ -58,31 +58,48 @@ alter table public.user_playlists enable row level security;
 alter table public.user_liked_songs enable row level security;
 alter table public.user_settings enable row level security;
 
--- Basic RLS Policies (Server uses service_role key; client anon reads public profiles)
-create policy "Public profiles are viewable" on public.profiles
-  for select using (true);
+-- Basic RLS Policies (Server uses service_role key; clients can only read/manage their own rows)
+drop policy if exists "Public profiles are viewable" on public.profiles;
+drop policy if exists "Users can view own profile" on public.profiles;
+create policy "Users can view own profile" on public.profiles
+  for select using (auth.uid() = auth_id);
 
+drop policy if exists "Users can update own profile" on public.profiles;
 create policy "Users can update own profile" on public.profiles
   for update using (auth.uid() = auth_id);
 
+drop policy if exists "Follows are viewable" on public.user_follows;
 create policy "Follows are viewable" on public.user_follows
-  for select using (true);
+  for select using (
+    follower_id in (select id from public.profiles where auth_id = auth.uid())
+    or following_id in (select id from public.profiles where auth_id = auth.uid())
+  );
 
+drop policy if exists "Users manage own follows" on public.user_follows;
 create policy "Users manage own follows" on public.user_follows
   for all using (
     follower_id in (select id from public.profiles where auth_id = auth.uid())
   );
 
-create policy "Users manage own playlists" on public.user_playlists
-  for all using (
+drop policy if exists "Users manage own playlists" on public.user_playlists;
+drop policy if exists "Public or own playlists are viewable" on public.user_playlists;
+create policy "Public or own playlists are viewable" on public.user_playlists
+  for select using (
     is_public = true or user_id in (select id from public.profiles where auth_id = auth.uid())
   );
 
+create policy "Users manage own playlists" on public.user_playlists
+  for all using (
+    user_id in (select id from public.profiles where auth_id = auth.uid())
+  );
+
+drop policy if exists "Users manage own liked songs" on public.user_liked_songs;
 create policy "Users manage own liked songs" on public.user_liked_songs
   for all using (
     user_id in (select id from public.profiles where auth_id = auth.uid())
   );
 
+drop policy if exists "Users manage own settings" on public.user_settings;
 create policy "Users manage own settings" on public.user_settings
   for all using (
     user_id in (select id from public.profiles where auth_id = auth.uid())

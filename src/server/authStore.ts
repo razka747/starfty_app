@@ -177,6 +177,7 @@ export interface AuthStoreOptions {
   adminEmailHint?: string;
   adminPassword?: string;
   adminPasswordHash?: string;
+  sessionSecret?: string;
 }
 
 export class AuthStore {
@@ -184,6 +185,8 @@ export class AuthStore {
   private readonly supabase: SupabaseClient | null;
   private readonly adminEmailHint: string;
   private readonly adminPasswordHash: string;
+  private readonly sessionSecret: Buffer;
+  private readonly revokedTokens = new Set<string>();
   private db: LocalDbSchema;
 
   constructor(options: AuthStoreOptions = {}) {
@@ -209,6 +212,15 @@ export class AuthStore {
             },
           })
         : null;
+
+    const secretSeed = (
+      options.sessionSecret ??
+      process.env.SESSION_SECRET ??
+      sbService
+    ).trim();
+    this.sessionSecret = secretSeed
+      ? crypto.createHmac('sha256', secretSeed).update('starfty-session-v1').digest()
+      : crypto.randomBytes(32);
 
     this.adminEmailHint = normalizeEmailInput(
       options.adminEmailHint ?? (process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL)
@@ -511,12 +523,69 @@ export class AuthStore {
     };
   }
 
-  private createSession(userId: string): string {
-    const token = crypto.randomBytes(32).toString('hex');
+  private credentialVersion(profile: StoredProfile): string {
+    return crypto
+      .createHash('sha256')
+      .update(`${profile.email ?? ''}|${profile.passwordHash ?? ''}`)
+      .digest('hex')
+      .slice(0, 16);
+  }
+
+  private createSession(profile: StoredProfile): string {
     const expiresAt = Date.now() + 1000 * 60 * 60 * 24 * 14;
-    this.db.sessions.push({ token, userId, expiresAt });
-    this.saveLocalDb();
+    const payload = Buffer.from(
+      JSON.stringify({
+        uid: profile.id,
+        exp: expiresAt,
+        ver: this.credentialVersion(profile),
+        jti: crypto.randomBytes(8).toString('hex'),
+      }),
+      'utf8'
+    ).toString('base64url');
+    const sig = crypto
+      .createHmac('sha256', this.sessionSecret)
+      .update(payload)
+      .digest('base64url');
+    const token = `${payload}.${sig}`;
+    if (!this.supabase) {
+      this.db.sessions.push({ token, userId: profile.id, expiresAt });
+      this.saveLocalDb();
+    }
     return token;
+  }
+
+  private verifySignedToken(token: string): { uid: string; exp: number; ver: string } | null {
+    if (this.revokedTokens.has(token)) return null;
+    const dotIdx = token.indexOf('.');
+    if (dotIdx <= 0) return null;
+    const payload = token.slice(0, dotIdx);
+    const sig = token.slice(dotIdx + 1);
+    if (!payload || !sig) return null;
+
+    const expectedSig = crypto
+      .createHmac('sha256', this.sessionSecret)
+      .update(payload)
+      .digest('base64url');
+
+    const sigBuf = Buffer.from(sig, 'utf8');
+    const expectedBuf = Buffer.from(expectedSig, 'utf8');
+    if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+      return null;
+    }
+
+    try {
+      const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+        uid?: string;
+        exp?: number;
+        ver?: string;
+      };
+      if (!parsed.uid || typeof parsed.exp !== 'number' || parsed.exp <= Date.now() || !parsed.ver) {
+        return null;
+      }
+      return { uid: parsed.uid, exp: parsed.exp, ver: parsed.ver };
+    } catch {
+      return null;
+    }
   }
 
   async getSession(token?: string | null): Promise<{
@@ -532,15 +601,22 @@ export class AuthStore {
       return { user: null, settings: null, supabaseConfigured, storageMode };
     }
 
-    const now = Date.now();
-    const session = this.db.sessions.find((s) => s.token === token && s.expiresAt > now);
-    if (!session) {
+    const parsed = this.verifySignedToken(token);
+    if (!parsed) {
       return { user: null, settings: null, supabaseConfigured, storageMode };
     }
 
+    if (!this.supabase) {
+      const now = Date.now();
+      const exists = this.db.sessions.some((s) => s.token === token && s.expiresAt > now);
+      if (!exists) {
+        return { user: null, settings: null, supabaseConfigured, storageMode };
+      }
+    }
+
     try {
-      const profile = await this.findProfileById(session.userId);
-      if (!profile) {
+      const profile = await this.findProfileById(parsed.uid);
+      if (!profile || this.credentialVersion(profile) !== parsed.ver) {
         return { user: null, settings: null, supabaseConfigured, storageMode };
       }
 
@@ -556,6 +632,10 @@ export class AuthStore {
 
   async logout(token?: string | null): Promise<void> {
     if (!token) return;
+    if (this.revokedTokens.size > 5000) {
+      this.revokedTokens.clear();
+    }
+    this.revokedTokens.add(token);
     this.db.sessions = this.db.sessions.filter((s) => s.token !== token);
     this.saveLocalDb();
   }
@@ -618,7 +698,7 @@ export class AuthStore {
     };
 
     const created = await this.insertProfile(profile);
-    const token = this.createSession(created.id);
+    const token = this.createSession(created);
     const [user, settings] = await Promise.all([
       this.toAuthUser(created),
       this.getUserSettings(created.id),
@@ -696,7 +776,7 @@ export class AuthStore {
       }
     }
 
-    const token = this.createSession(profile.id);
+    const token = this.createSession(profile);
     const [user, settings] = await Promise.all([
       this.toAuthUser(profile),
       this.getUserSettings(profile.id),
@@ -776,7 +856,7 @@ export class AuthStore {
       });
     }
 
-    const token = this.createSession(profile.id);
+    const token = this.createSession(profile);
     const [user, settings] = await Promise.all([
       this.toAuthUser(profile),
       this.getUserSettings(profile.id),
@@ -860,7 +940,7 @@ export class AuthStore {
     currentPassword?: string;
     newPassword: string;
     currentSessionToken?: string | null;
-  }): Promise<void> {
+  }): Promise<{ sessionToken: string }> {
     if (!input.userId) {
       throw new AuthStoreError(401, 'Sesi login aktif diperlukan untuk mengubah password.');
     }
@@ -884,26 +964,33 @@ export class AuthStore {
 
     const nextHash = hashPassword(input.newPassword);
     const now = new Date().toISOString();
+    let updatedProfile = profile;
     if (this.supabase) {
-      const { error } = await this.supabase
+      const { data, error } = await this.supabase
         .from('profiles')
         .update({ password_hash: nextHash, updated_at: now })
-        .eq('id', profile.id);
-      if (error) throw new AuthStoreError(400, error.message);
-      this.revokeOtherSessions(profile.id, input.currentSessionToken);
-      return;
+        .eq('id', profile.id)
+        .select('*')
+        .single();
+      if (error || !data) throw new AuthStoreError(400, error?.message || 'Gagal memperbarui password.');
+      updatedProfile = this.mapSupabaseProfile(data);
+    } else {
+      profile.passwordHash = nextHash;
+      profile.updatedAt = now;
     }
 
-    profile.passwordHash = nextHash;
-    profile.updatedAt = now;
-    this.revokeOtherSessions(profile.id, input.currentSessionToken);
-    this.saveLocalDb();
+    this.revokeOtherSessions(updatedProfile.id, null);
+    const sessionToken = this.createSession(updatedProfile);
+    if (!this.supabase) {
+      this.saveLocalDb();
+    }
+    return { sessionToken };
   }
 
   async changeEmail(
     userId: string,
     input: { newEmail: string; currentPassword?: string; currentSessionToken?: string | null }
-  ): Promise<AuthUser> {
+  ): Promise<{ user: AuthUser; sessionToken: string }> {
     const profile = await this.findProfileById(userId);
     if (!profile) throw new AuthStoreError(404, 'Akun tidak ditemukan.');
 
@@ -930,6 +1017,7 @@ export class AuthStore {
     }
 
     const now = new Date().toISOString();
+    let updatedProfile = profile;
     if (this.supabase) {
       const { data, error } = await this.supabase
         .from('profiles')
@@ -938,15 +1026,18 @@ export class AuthStore {
         .select('*')
         .single();
       if (error || !data) throw new AuthStoreError(400, error?.message || 'Gagal mengganti email.');
-      this.revokeOtherSessions(profile.id, input.currentSessionToken);
-      return this.toAuthUser(this.mapSupabaseProfile(data));
+      updatedProfile = this.mapSupabaseProfile(data);
+    } else {
+      profile.email = nextEmail;
+      profile.updatedAt = now;
     }
 
-    profile.email = nextEmail;
-    profile.updatedAt = now;
-    this.revokeOtherSessions(profile.id, input.currentSessionToken);
-    this.saveLocalDb();
-    return this.toAuthUser(profile);
+    this.revokeOtherSessions(updatedProfile.id, null);
+    const sessionToken = this.createSession(updatedProfile);
+    if (!this.supabase) {
+      this.saveLocalDb();
+    }
+    return { user: await this.toAuthUser(updatedProfile), sessionToken };
   }
 
   async updateServiceSettings(

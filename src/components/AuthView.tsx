@@ -44,7 +44,6 @@ export function AuthView({
   // Forgot password inline panel
   const [showResetPanel, setShowResetPanel] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
-  const [resetPassword, setResetPassword] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,23 +135,23 @@ export function AuthView({
   const handleQuickResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     resetMessages();
+    if (!supabaseClient || !supabaseConfigured) {
+      setError('Untuk keamanan akun, ubah password melalui menu Pengaturan Akun setelah masuk.');
+      return;
+    }
     setLoading(true);
     try {
-      const res = await apiFetch('/api/account/reset-password', {
-        method: 'POST',
-        body: JSON.stringify({ email: resetEmail, newPassword: resetPassword }),
+      const { error: resetErr } = await supabaseClient.auth.resetPasswordForEmail(resetEmail.trim(), {
+        redirectTo: window.location.origin,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Gagal mereset password.');
+      if (resetErr) {
+        setError(resetErr.message);
         return;
       }
-      setInfo('Password berhasil diperbarui. Silakan masuk dengan password baru.');
+      setInfo('Jika email terdaftar, tautan reset password telah dikirim ke kotak masuk Anda.');
       setShowResetPanel(false);
-      setEmail(resetEmail);
-      setPassword('');
     } catch {
-      setError('Gagal mereset password.');
+      setError('Gagal mengirim permintaan reset password.');
     } finally {
       setLoading(false);
     }
@@ -424,20 +423,12 @@ export function AuthView({
                 placeholder="Email akun terdaftar"
                 className={inputClass}
               />
-              <PasswordInput
-                required
-                minLength={8}
-                value={resetPassword}
-                onChange={(e) => setResetPassword(e.target.value)}
-                placeholder="Password baru (min. 8 karakter)"
-                className={inputClass}
-              />
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full min-h-[40px] rounded-full bg-[#1D3B73] hover:bg-[#254A8E] text-xs font-semibold text-[#F0F6FF] transition-colors"
               >
-                Simpan Password Baru
+                Kirim Tautan Reset Password
               </button>
             </form>
           )}
