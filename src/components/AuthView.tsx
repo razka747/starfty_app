@@ -123,7 +123,7 @@ export function AuthView({
       const { data, error: oauthErr } = await supabaseClient.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/?oauth_popup=1`,
+          redirectTo: window.location.origin,
           skipBrowserRedirect: true,
           queryParams: { prompt: 'select_account' },
         },
@@ -146,20 +146,7 @@ export function AuthView({
 
       // If browser blocks popups, fall back to redirect with explicit account selection
       if (!popup || popup.closed) {
-        const { data: redirectData, error: redirectErr } = await supabaseClient.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: window.location.origin,
-            skipBrowserRedirect: true,
-            queryParams: { prompt: 'select_account' },
-          },
-        });
-        if (redirectErr || !redirectData?.url) {
-          setLoading(false);
-          setError(redirectErr?.message || 'Popup diblokir browser. Izinkan popup lalu coba lagi.');
-          return;
-        }
-        window.location.assign(redirectData.url);
+        window.location.assign(data.url);
         return;
       }
 
@@ -167,12 +154,42 @@ export function AuthView({
       let finished = false;
       const cleanup = () => {
         window.removeEventListener('message', onMessage);
+        window.removeEventListener('storage', onStorage);
         window.clearInterval(pollTimer);
         if (oauthCleanupRef.current === cleanup) {
           oauthCleanupRef.current = null;
         }
       };
       oauthCleanupRef.current = cleanup;
+
+      const tryCompleteFromSession = async (): Promise<boolean> => {
+        try {
+          const sess = await supabaseClient!.auth.getSession();
+          const token = sess.data.session?.access_token;
+          if (token) {
+            await completeSupabaseGoogleLogin(token);
+            return true;
+          }
+        } catch {
+          // ignore
+        }
+        return false;
+      };
+
+      const onStorage = async (event: StorageEvent) => {
+        if (finished || !event.key?.includes('auth-token')) return;
+        const ok = await tryCompleteFromSession();
+        if (ok) {
+          finished = true;
+          cleanup();
+          setLoading(false);
+          try {
+            popup.close();
+          } catch {
+            // ignore
+          }
+        }
+      };
 
       const onMessage = async (event: MessageEvent) => {
         if (event.origin !== window.location.origin) return;
@@ -181,11 +198,14 @@ export function AuthView({
         finished = true;
         cleanup();
         try {
-          if (msg.error || !msg.accessToken) {
-            setError(msg.error || 'Login Google dibatalkan.');
+          if (msg.accessToken) {
+            await completeSupabaseGoogleLogin(msg.accessToken);
             return;
           }
-          await completeSupabaseGoogleLogin(msg.accessToken);
+          const recovered = await tryCompleteFromSession();
+          if (!recovered) {
+            setError(msg.error || 'Login Google dibatalkan.');
+          }
         } catch {
           setError('Gagal menyelesaikan login Google.');
         } finally {
@@ -194,22 +214,19 @@ export function AuthView({
       };
 
       window.addEventListener('message', onMessage);
+      window.addEventListener('storage', onStorage);
       const pollTimer = window.setInterval(async () => {
         if (finished) return;
         if (popup.closed) {
           finished = true;
           cleanup();
-          try {
-            const sess = await supabaseClient!.auth.getSession();
-            const token = sess.data.session?.access_token;
-            if (token) {
-              await completeSupabaseGoogleLogin(token);
+          window.setTimeout(async () => {
+            try {
+              await tryCompleteFromSession();
+            } finally {
+              setLoading(false);
             }
-          } catch {
-            // user closed popup before finishing
-          } finally {
-            setLoading(false);
-          }
+          }, 250);
         }
       }, 400);
       return;

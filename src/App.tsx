@@ -285,12 +285,12 @@ export default function App() {
     const hydrate = async () => {
       try {
         // Complete popup OAuth handoff and close popup cleanly without navigating main window first
-        if (
-          supabaseClient &&
+        const isOAuthPopup =
           typeof window !== 'undefined' &&
-          window.opener &&
-          window.location.search.includes('oauth_popup=1')
-        ) {
+          (window.name === 'starfty-google-oauth' ||
+            (Boolean(window.opener) && window.location.search.includes('oauth_popup=1')));
+
+        if (supabaseClient && isOAuthPopup) {
           const urlParams = new URLSearchParams(window.location.search);
           const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
           const oauthErr =
@@ -300,7 +300,7 @@ export default function App() {
             hashParams.get('error');
 
           if (oauthErr) {
-            window.opener.postMessage(
+            window.opener?.postMessage(
               { type: 'starfty-google-oauth', error: oauthErr },
               window.location.origin
             );
@@ -308,16 +308,28 @@ export default function App() {
             return;
           }
 
-          let sbToken: string | undefined;
-          const initial = await supabaseClient.auth.getSession().catch(() => null);
-          sbToken = initial?.data?.session?.access_token;
+          let sbToken: string | undefined = hashParams.get('access_token') || undefined;
+
+          if (!sbToken) {
+            const initial = await supabaseClient.auth.getSession().catch(() => null);
+            sbToken = initial?.data?.session?.access_token;
+          }
+
+          const authCode = urlParams.get('code');
+          if (!sbToken && authCode) {
+            const exchanged = await supabaseClient.auth
+              .exchangeCodeForSession(authCode)
+              .catch(() => null);
+            sbToken = exchanged?.data?.session?.access_token;
+          }
 
           if (!sbToken) {
             sbToken = await new Promise<string | undefined>((resolve) => {
-              const timeout = window.setTimeout(() => {
-                sub?.data.subscription.unsubscribe();
-                resolve(undefined);
-              }, 4000);
+              const timeout = window.setTimeout(async () => {
+                sub.data.subscription.unsubscribe();
+                const finalCheck = await supabaseClient!.auth.getSession().catch(() => null);
+                resolve(finalCheck?.data?.session?.access_token);
+              }, 8000);
               const sub = supabaseClient!.auth.onAuthStateChange((_evt, sess) => {
                 if (sess?.access_token) {
                   window.clearTimeout(timeout);
@@ -328,14 +340,16 @@ export default function App() {
             });
           }
 
-          window.opener.postMessage(
-            {
-              type: 'starfty-google-oauth',
-              accessToken: sbToken,
-              error: sbToken ? undefined : 'Sesi Google tidak ditemukan.',
-            },
-            window.location.origin
-          );
+          if (window.opener) {
+            window.opener.postMessage(
+              {
+                type: 'starfty-google-oauth',
+                accessToken: sbToken,
+                error: sbToken ? undefined : 'Sesi Google tidak ditemukan. Coba izinkan cookie pihak ketiga atau login ulang.',
+              },
+              window.location.origin
+            );
+          }
           window.close();
           return;
         }
@@ -1170,7 +1184,7 @@ export default function App() {
   ]);
 
   return (
-    <div className="h-dvh w-full max-w-full overflow-hidden overscroll-none flex flex-col bg-[#040812] text-[#F0F6FF] relative">
+    <div className="fixed inset-0 w-full h-full overflow-hidden overscroll-none flex flex-col bg-[#040812] text-[#F0F6FF]">
       {/* Subtle Lunar Atmospheric Backdrop Glow */}
       <div
         aria-hidden="true"

@@ -78,8 +78,8 @@ export function SidebarLibrary({
   return (
     <aside
       aria-label="Your Library"
-      className={`flex flex-col lunar-panel rounded-2xl overflow-hidden shrink-0 transition-[width] duration-200 ease-out ${
-        isExpanded ? 'w-80 lg:w-96' : 'w-64 lg:w-72'
+      className={`flex flex-col lunar-panel rounded-2xl overflow-hidden shrink-0 transition-[width] duration-200 ease-out w-full h-full md:h-auto ${
+        isExpanded ? 'md:w-80 lg:w-96' : 'md:w-64 lg:w-72'
       }`}
     >
       {/* Library Header */}

@@ -52,7 +52,12 @@ const INTRO_SESSION_KEY = 'starfty_intro_shown_v1';
 
 function shouldSkipIntro(): boolean {
   if (typeof window === 'undefined') return true;
-  if (window.location.search.includes('oauth_popup=1')) return true;
+  if (
+    window.name === 'starfty-google-oauth' ||
+    window.location.search.includes('oauth_popup=1')
+  ) {
+    return true;
+  }
   try {
     return window.sessionStorage.getItem(INTRO_SESSION_KEY) === '1';
   } catch {

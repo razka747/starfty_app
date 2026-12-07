@@ -305,7 +305,7 @@ export function TopBar({
             <button
               type="button"
               onClick={onOpenLogin}
-              className="min-h-[38px] md:min-h-[36px] px-4 rounded-full bg-[#F0F6FF] hover:bg-white text-[#040812] text-xs font-bold shadow-[0_4px_16px_rgba(240,246,255,0.18)] transition-all active:scale-95 whitespace-nowrap"
+              className="min-h-[38px] md:min-h-[36px] px-3 sm:px-4 rounded-full bg-[#F0F6FF] hover:bg-white text-[#040812] text-xs font-bold shadow-[0_4px_16px_rgba(240,246,255,0.18)] transition-all active:scale-95 whitespace-nowrap"
             >
               Masuk
             </button>

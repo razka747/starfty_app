@@ -253,7 +253,7 @@ export function AccountView({
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 left-12 w-96 h-60 rounded-full bg-[#38BDF8]/15 blur-[90px]"
         />
-        <div className="relative z-10 max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-end gap-5 sm:gap-7">
+        <div className="relative z-10 max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-7">
           {/* Large Circular Profile Avatar */}
           <div className="shrink-0 self-start sm:self-auto">
             {resolvedAvatar && !avatarFailed ? (
@@ -262,12 +262,12 @@ export function AccountView({
                 alt={user.name}
                 referrerPolicy="no-referrer"
                 onError={() => setAvatarFailed(true)}
-                className="w-28 h-28 sm:w-36 sm:h-36 lg:w-44 lg:h-44 rounded-full object-cover shadow-[0_24px_60px_rgba(2,6,23,0.7)] ring-2 ring-white/[0.18] bg-[#0E1930]"
+                className="w-20 h-20 sm:w-36 sm:h-36 lg:w-44 lg:h-44 rounded-full object-cover shadow-[0_24px_60px_rgba(2,6,23,0.7)] ring-2 ring-white/[0.18] bg-[#0E1930]"
               />
             ) : (
               <div
                 aria-hidden="true"
-                className="w-28 h-28 sm:w-36 sm:h-36 lg:w-44 lg:h-44 rounded-full bg-gradient-to-br from-[#3B82F6] via-[#38BDF8] to-[#93C5FD] text-[#040812] font-display font-extrabold text-4xl sm:text-5xl lg:text-6xl flex items-center justify-center shadow-[0_24px_60px_rgba(56,189,248,0.3)] ring-2 ring-white/25"
+                className="w-20 h-20 sm:w-36 sm:h-36 lg:w-44 lg:h-44 rounded-full bg-gradient-to-br from-[#3B82F6] via-[#38BDF8] to-[#93C5FD] text-[#040812] font-display font-extrabold text-3xl sm:text-5xl lg:text-6xl flex items-center justify-center shadow-[0_24px_60px_rgba(56,189,248,0.3)] ring-2 ring-white/25"
               >
                 {initial}
               </div>

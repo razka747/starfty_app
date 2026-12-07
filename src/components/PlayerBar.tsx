@@ -93,7 +93,7 @@ export function PlayerBar({
       {/* Mobile Mini-Player (Spacious floating glass card above MobileNav) */}
       <div
         aria-label="Mobile mini player"
-        className="md:hidden mx-2.5 mb-1.5 rounded-2xl bg-[#0D1A33]/95 backdrop-blur-xl ring-1 ring-inset ring-white/[0.1] overflow-hidden shrink-0 select-none shadow-[0_14px_34px_rgba(2,6,23,0.75)]"
+        className="md:hidden mx-2.5 mb-2 rounded-2xl bg-[#0D1A33]/95 backdrop-blur-xl ring-1 ring-inset ring-white/[0.1] overflow-hidden shrink-0 select-none shadow-[0_14px_34px_rgba(2,6,23,0.75)]"
       >
         <div className="h-[3px] w-full bg-white/[0.08]">
           <div
@@ -102,7 +102,7 @@ export function PlayerBar({
           />
         </div>
 
-        <div className="h-[58px] px-3 flex items-center justify-between gap-2.5">
+        <div className="h-[64px] px-3 flex items-center justify-between gap-3">
           {currentTrack ? (
             <button
               type="button"
@@ -114,11 +114,11 @@ export function PlayerBar({
                 src={currentTrack.thumbnail}
                 alt={currentTrack.title}
                 fallbackVideoId={currentTrack.videoId}
-                className="w-10 h-10 shrink-0"
+                className="w-11 h-11 shrink-0"
                 rounded="lg"
               />
               <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="text-[13px] font-semibold text-[#F0F6FF] truncate flex items-center gap-1.5 leading-snug">
+                <p className="text-[13.5px] font-semibold text-[#F0F6FF] truncate flex items-center gap-1.5 leading-snug">
                   <span className="truncate">{currentTrack.title}</span>
                   {isPlaying && (
                     <span className="flex items-end gap-0.5 h-3 shrink-0" aria-hidden="true">
@@ -132,12 +132,12 @@ export function PlayerBar({
                     </span>
                   )}
                 </p>
-                <p className="text-[11px] text-[#8FA8C8] truncate leading-snug">{currentTrack.artist}</p>
+                <p className="text-xs text-[#8FA8C8] truncate leading-snug">{currentTrack.artist}</p>
               </div>
             </button>
           ) : (
             <div className="flex items-center gap-3 flex-1 min-w-0 text-xs text-[#8FA8C8]">
-              <div className="w-10 h-10 rounded-lg bg-white/[0.05] shrink-0" />
+              <div className="w-11 h-11 rounded-lg bg-white/[0.05] shrink-0" />
               <span className="truncate">Pilih lagu untuk diputar</span>
             </div>
           )}

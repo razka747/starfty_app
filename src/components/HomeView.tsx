@@ -127,7 +127,7 @@ export function HomeView({
   return (
     <div className="pb-6 md:pb-10">
       {/* Subtle Lunar Header Gradient Wash */}
-      <div className="bg-gradient-to-b from-[#162C56]/55 via-[#0B1730]/25 to-transparent px-4 md:px-6 pt-4 md:pt-5 pb-5 space-y-4 md:space-y-5">
+      <div className="bg-gradient-to-b from-[#162C56]/55 via-[#0B1730]/25 to-transparent px-3 sm:px-4 md:px-6 pt-3.5 sm:pt-4 md:pt-5 pb-4 sm:pb-5 space-y-3.5 sm:space-y-4 md:space-y-5">
         {/* Segmented Category Filter Bar */}
         <div className="overflow-x-auto no-scrollbar">
           <div
@@ -166,7 +166,7 @@ export function HomeView({
         {quickItems.length > 0 && (
           <div
             aria-label="Played and saved albums"
-            className="grid grid-cols-2 lg:grid-cols-3 gap-2.5"
+            className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-3 gap-2.5"
           >
             {quickItems.map((item) => (
               <div
@@ -214,7 +214,7 @@ export function HomeView({
         )}
       </div>
 
-      <div className="px-4 md:px-6 space-y-8 md:space-y-9">
+      <div className="px-3 sm:px-4 md:px-6 space-y-7 md:space-y-9">
         {/* Interactive Top 10 Trending Music Banner */}
         {(activeTab === 'all' || activeTab === 'music' || activeTab === 'charts') &&
           trendingBannerTracks.length > 0 && (
@@ -239,7 +239,7 @@ export function HomeView({
           return (
             <section key={section.id} aria-label={section.title} className="space-y-3.5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display font-bold text-base sm:text-lg md:text-xl text-[#F0F6FF] tracking-tight truncate">
+                <h2 className="min-w-0 flex-1 font-display font-bold text-base sm:text-lg md:text-xl text-[#F0F6FF] tracking-tight truncate">
                   {section.title}
                 </h2>
                 {trackItems.length > 1 && (
