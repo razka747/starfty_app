@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  CheckCircle2,
   DatabaseZap,
+  Download,
+  ExternalLink,
   Heart,
   KeyRound,
   LogOut,
   Mail,
   MoreHorizontal,
   Pencil,
-  Phone,
   Play,
   Plus,
   RefreshCw,
   SlidersHorizontal,
+  Smartphone,
   Users,
 } from 'lucide-react';
 import { apiFetch } from '../lib/supabase';
@@ -61,6 +64,11 @@ interface AccountViewProps {
   onOpenArtist: (artistId?: string, artistName?: string) => void;
   onCreatePlaylist: () => void;
   onNotify: (msg: string) => void;
+  canInstallApp: boolean;
+  isAppInstalled: boolean;
+  isIosDevice: boolean;
+  isInIframe: boolean;
+  onInstallApp: () => Promise<'accepted' | 'dismissed' | 'unavailable'>;
 }
 
 export function AccountView({
@@ -91,6 +99,11 @@ export function AccountView({
   onOpenArtist,
   onCreatePlaylist,
   onNotify,
+  canInstallApp,
+  isAppInstalled,
+  isIosDevice,
+  isInIframe,
+  onInstallApp,
 }: AccountViewProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -105,8 +118,11 @@ export function AccountView({
   const [showAllPlaylists, setShowAllPlaylists] = useState(false);
   const [showAllLiked, setShowAllLiked] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [installingApp, setInstallingApp] = useState(false);
 
   const menuRef = useRef<HTMLDivElement>(null);
+  const downloadSectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setAvatarFailed(false);
@@ -173,6 +189,33 @@ export function AccountView({
     setMenuOpen(false);
     setSettingsTab(tab);
     setSettingsOpen(true);
+  };
+
+  const handleDownloadAppClick = async (fromHeaderButton = false) => {
+    if (isAppInstalled) {
+      onNotify('Aplikasi Starfty sudah terpasang di perangkat ini.');
+      return;
+    }
+    if (canInstallApp) {
+      setInstallingApp(true);
+      const outcome = await onInstallApp();
+      setInstallingApp(false);
+      if (outcome === 'accepted') {
+        setShowInstallGuide(false);
+        onNotify('Aplikasi Starfty sedang dipasang!');
+        return;
+      }
+      if (outcome === 'dismissed') {
+        onNotify('Pemasangan dibatalkan. Anda bisa memasangnya kapan saja.');
+        return;
+      }
+    }
+    setShowInstallGuide((prev) => (fromHeaderButton ? true : !prev));
+    if (fromHeaderButton) {
+      setTimeout(() => {
+        downloadSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+    }
   };
 
   const initial = getAccountInitial(user.name);
@@ -278,7 +321,6 @@ export function AccountView({
             <p className="text-xs text-[#8FA8C8] truncate">
               {user.handle}
               {user.email ? ` · ${user.email}` : ''}
-              {user.phone ? ` · ${user.phone}` : ''}
               {user.bio ? ` · ${user.bio}` : ''}
             </p>
           </div>
@@ -307,6 +349,20 @@ export function AccountView({
             >
               <Users className="w-3.5 h-3.5 text-[#38BDF8]" />
               <span>Pengikut &amp; Mengikuti</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleDownloadAppClick(true)}
+              disabled={installingApp}
+              className="min-h-[38px] px-4 rounded-full bg-[#38BDF8]/15 hover:bg-[#38BDF8]/25 ring-1 ring-inset ring-[#38BDF8]/35 text-xs font-semibold text-[#E0F2FE] flex items-center gap-1.5 transition-colors disabled:opacity-60"
+            >
+              {isAppInstalled ? (
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#38BDF8]" />
+              ) : (
+                <Download className="w-3.5 h-3.5 text-[#38BDF8]" />
+              )}
+              <span>{isAppInstalled ? 'Aplikasi Terpasang' : 'Download Aplikasi'}</span>
             </button>
 
             {menuOpen && (
@@ -354,16 +410,6 @@ export function AccountView({
                   >
                     <Mail className="w-3.5 h-3.5 text-[#60A5FA]" />
                     <span>Ganti Email</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => openSettings('phone')}
-                    className="w-full px-3 py-2 rounded-lg text-left text-xs font-medium text-[#DCE9FB] hover:bg-white/[0.08] flex items-center gap-2.5 transition-colors"
-                  >
-                    <Phone className="w-3.5 h-3.5 text-[#60A5FA]" />
-                    <span>Kaitkan Nomor</span>
                   </button>
 
                   <button
@@ -527,6 +573,130 @@ export function AccountView({
               ))}
             </div>
           )}
+        </section>
+
+        {/* Download Aplikasi Section */}
+        <section
+          ref={downloadSectionRef}
+          aria-label="Download Aplikasi Starfty"
+          className="space-y-3"
+        >
+          <div className="rounded-2xl bg-gradient-to-br from-[#12264D]/75 via-[#0B1730]/85 to-[#071022]/90 border border-[#38BDF8]/25 p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-[#38BDF8]/15 border border-[#38BDF8]/30 flex items-center justify-center shrink-0">
+                  <Smartphone className="w-5 h-5 text-[#38BDF8]" />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-display font-bold text-base sm:text-lg text-[#F0F6FF]">
+                      Download Aplikasi Starfty
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-[#38BDF8]/15 text-[#7DD3FC] border border-[#38BDF8]/25">
+                      {isAppInstalled
+                        ? 'Terpasang'
+                        : canInstallApp
+                        ? 'Siap Dipasang'
+                        : 'PWA Web App'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#8FA8C8] leading-relaxed">
+                    Pasang Starfty langsung di HP atau Desktop untuk pengalaman layar penuh, akses cepat dari layar utama, dan kontrol musik layar terkunci.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleDownloadAppClick(false)}
+                disabled={installingApp}
+                className={`min-h-[42px] px-5 rounded-full text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0 transition-all active:scale-[0.98] disabled:opacity-60 ${
+                  isAppInstalled
+                    ? 'bg-white/[0.08] text-[#93C5FD] border border-white/[0.12]'
+                    : 'bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#040812] shadow-[0_8px_24px_rgba(56,189,248,0.3)]'
+                }`}
+              >
+                {isAppInstalled ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 text-[#38BDF8]" />
+                    <span>Sudah Terpasang</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4" />
+                    <span>
+                      {installingApp
+                        ? 'Memasang...'
+                        : canInstallApp
+                        ? 'Install Aplikasi'
+                        : 'Cara Pasang Aplikasi'}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {showInstallGuide && !isAppInstalled && (
+              <div className="rounded-xl bg-[#050B18]/85 border border-white/[0.08] p-3.5 space-y-2.5 text-xs text-[#DCE9FB]">
+                {isInIframe ? (
+                  <>
+                    <p className="font-semibold text-[#93C5FD]">
+                      Mode Pratinjau Tersemat Terdeteksi
+                    </p>
+                    <p className="text-[#8FA8C8]">
+                      Browser memblokir instalasi aplikasi saat halaman dibuka di dalam frame pratinjau. Buka Starfty di tab browser penuh untuk menginstal aplikasi langsung.
+                    </p>
+                    <a
+                      href={typeof window !== 'undefined' ? window.location.href : '/'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 min-h-[36px] px-4 rounded-full bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#040812] text-xs font-bold transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Buka di Tab Baru untuk Install</span>
+                    </a>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-semibold text-[#93C5FD]">
+                      {isIosDevice
+                        ? 'Panduan Pemasangan di iPhone / iPad (Safari):'
+                        : 'Panduan Pemasangan di Android / Desktop:'}
+                    </p>
+                    {isIosDevice ? (
+                      <ol className="list-decimal list-inside space-y-1 text-[#8FA8C8]">
+                        <li>
+                          Ketuk ikon <strong className="text-[#F0F6FF]">Bagikan (Share)</strong> di bilah Safari.
+                        </li>
+                        <li>
+                          Gulir ke bawah lalu pilih{' '}
+                          <strong className="text-[#F0F6FF]">Tambahkan ke Layar Utama (Add to Home Screen)</strong>.
+                        </li>
+                        <li>
+                          Ketuk <strong className="text-[#F0F6FF]">Tambah (Add)</strong> untuk memasang Starfty.
+                        </li>
+                      </ol>
+                    ) : (
+                      <ol className="list-decimal list-inside space-y-1 text-[#8FA8C8]">
+                        <li>
+                          Pastikan halaman dibuka lewat <strong className="text-[#F0F6FF]">HTTPS</strong> atau{' '}
+                          <strong className="text-[#F0F6FF]">localhost</strong> di Chrome / Edge.
+                        </li>
+                        <li>
+                          Buka menu browser (<strong className="text-[#F0F6FF]">⋮</strong> atau ikon{' '}
+                          <strong className="text-[#F0F6FF]">Install</strong> di bilah alamat).
+                        </li>
+                        <li>
+                          Pilih <strong className="text-[#F0F6FF]">Install Starfty</strong> atau{' '}
+                          <strong className="text-[#F0F6FF]">Tambahkan ke layar utama</strong>.
+                        </li>
+                      </ol>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </section>
 
         {/* Admin-Only Hemat Token Card */}

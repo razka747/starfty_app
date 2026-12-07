@@ -10,27 +10,35 @@ function makeStore() {
   });
 }
 
-test('setupFirstAdmin creates one admin and locks subsequent claims', async () => {
+test('configured admin account logs in as admin and cannot be hijacked via registerEmail', async () => {
   const store = makeStore();
-  assert.equal(await store.hasAdmin(), false);
-
-  const first = await store.setupFirstAdmin({
-    name: 'Admin Starfty',
-    email: 'admin@starfty.local',
-    password: 'StrongPassword!123',
-  });
-  assert.equal(first.user.role, 'admin');
   assert.equal(await store.hasAdmin(), true);
 
   await assert.rejects(
     () =>
-      store.setupFirstAdmin({
-        name: 'Second Admin',
-        email: 'admin2@starfty.local',
+      store.registerEmail({
+        name: 'Fake Admin',
+        email: 'razkaps0809@gmail.com',
         password: 'AnotherPassword!123',
       }),
     (err: unknown) => err instanceof AuthStoreError && err.status === 409
   );
+
+  await assert.rejects(
+    () =>
+      store.loginEmail({
+        email: 'razkaps0809@gmail.com',
+        password: 'WrongPassword',
+      }),
+    (err: unknown) => err instanceof AuthStoreError && err.status === 401
+  );
+
+  const adminLogin = await store.loginEmail({
+    email: 'razkaps0809@gmail.com',
+    password: 'Razka311',
+  });
+  assert.equal(adminLogin.user.role, 'admin');
+  assert.equal(adminLogin.user.email, 'razkaps0809@gmail.com');
 });
 
 test('registerEmail always enforces user role and hashes password', async () => {
@@ -59,43 +67,30 @@ test('registerEmail always enforces user role and hashes password', async () => 
   );
 });
 
-test('phone OTP login, change email, reset password, and link phone work end-to-end', async () => {
+test('change email and reset password work end-to-end', async () => {
   const store = makeStore();
-  const otpSent = await store.sendPhoneOtp({ phone: '081234567890', name: 'Telepon User' });
-  assert.equal(otpSent.phone, '+6281234567890');
-  assert.ok(otpSent.previewOtp && otpSent.previewOtp.length === 6);
-
-  const phoneSession = await store.verifyPhoneOtp({
-    phone: '081234567890',
-    code: otpSent.previewOtp!,
-    name: 'Telepon User',
+  const reg = await store.registerEmail({
+    name: 'Email User',
+    email: 'user1@starfty.test',
+    password: 'InitialPassword123',
   });
-  assert.equal(phoneSession.user.authProvider, 'phone');
-  assert.equal(phoneSession.user.phone, '+6281234567890');
-  assert.equal(phoneSession.user.role, 'user');
 
-  // Set initial password & email
   await store.resetPassword({
-    userId: phoneSession.user.id,
+    userId: reg.user.id,
+    currentPassword: 'InitialPassword123',
     newPassword: 'NewPassword123',
   });
-  const afterEmail = await store.changeEmail(phoneSession.user.id, {
-    newEmail: 'telepon@starfty.test',
+  const afterEmail = await store.changeEmail(reg.user.id, {
+    newEmail: 'user1-new@starfty.test',
     currentPassword: 'NewPassword123',
   });
-  assert.equal(afterEmail.email, 'telepon@starfty.test');
+  assert.equal(afterEmail.email, 'user1-new@starfty.test');
 
-  // Link new phone number
-  const linkOtp = await store.sendPhoneOtp({
-    phone: '089876543210',
-    purpose: 'link',
-    userId: phoneSession.user.id,
+  const relogin = await store.loginEmail({
+    email: 'user1-new@starfty.test',
+    password: 'NewPassword123',
   });
-  const linked = await store.verifyLinkPhone(phoneSession.user.id, {
-    phone: '089876543210',
-    code: linkOtp.previewOtp!,
-  });
-  assert.equal(linked.phone, '+6289876543210');
+  assert.equal(relogin.user.id, reg.user.id);
 });
 
 test('profile update rejects unsafe avatar URLs and updates followers/following', async () => {

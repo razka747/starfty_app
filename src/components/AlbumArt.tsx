@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Disc3, Moon } from 'lucide-react';
+import { Disc3, Star } from 'lucide-react';
 import {
   getImageSrc,
   getYtFallbackThumbUrl,
@@ -70,7 +70,7 @@ export function AlbumArt({
         aria-label={alt}
       >
         {variant === 'lunar' ? (
-          <Moon className="w-1/2 h-1/2 stroke-[1.75]" />
+          <Star className="w-1/2 h-1/2 stroke-[1.75]" />
         ) : (
           <Disc3 className="w-1/2 h-1/2 stroke-[1.75]" />
         )}

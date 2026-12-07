@@ -139,7 +139,7 @@ export interface QuickAccessItem {
 
 export type UserRole = 'user' | 'admin';
 
-export type AuthProvider = 'google' | 'email' | 'phone';
+export type AuthProvider = 'google' | 'email';
 
 export interface UserProfile {
   name: string;
@@ -191,7 +191,6 @@ export interface AppServiceSettings {
 export interface AuthSessionResponse {
   user: AuthUser | null;
   settings: AppServiceSettings | null;
-  hasAdmin: boolean;
   supabaseConfigured: boolean;
   storageMode: 'supabase' | 'local-json';
 }

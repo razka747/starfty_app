@@ -116,10 +116,156 @@
   transform-origin: bottom;
 }
 
+/* Intro splash: reassembling star shards animation */
+@keyframes starfty-shard-assemble {
+  0% {
+    opacity: 0;
+    transform: translate(var(--sx, 0px), var(--sy, 0px)) rotate(var(--sr, 0deg)) scale(0.55);
+  }
+  30% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 1;
+    transform: translate(calc(var(--sx, 0px) * -0.05), calc(var(--sy, 0px) * -0.05)) rotate(calc(var(--sr, 0deg) * -0.12)) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0px, 0px) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes starfty-star-lock {
+  0%, 58% {
+    opacity: 0;
+    stroke-dashoffset: 100;
+  }
+  78% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    opacity: 0.9;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes starfty-star-flash {
+  0%, 62% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  78% {
+    opacity: 0.95;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+}
+
+@keyframes starfty-intro-ring {
+  0%, 55% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  72% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes starfty-intro-orbit {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes starfty-intro-wordmark {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+    letter-spacing: 0.22em;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    letter-spacing: -0.02em;
+  }
+}
+
+@keyframes starfty-intro-sub {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-starfty-shard {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: starfty-shard-assemble 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-starfty-star-lock {
+  opacity: 0;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: starfty-star-lock 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-starfty-star-flash {
+  opacity: 0;
+  animation: starfty-star-flash 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-starfty-intro-ring {
+  opacity: 0;
+  animation: starfty-intro-ring 1.6s ease-out forwards;
+}
+
+.animate-starfty-intro-orbit {
+  animation: starfty-intro-orbit 6s linear infinite;
+}
+
+.animate-starfty-intro-wordmark {
+  opacity: 0;
+  animation: starfty-intro-wordmark 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.9s forwards;
+}
+
+.animate-starfty-intro-sub {
+  opacity: 0;
+  animation: starfty-intro-sub 0.6s ease-out 1.15s forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-starfty-beat {
     animation: none;
     transform: scaleY(0.5);
+  }
+  .animate-starfty-shard,
+  .animate-starfty-star-lock,
+  .animate-starfty-star-flash,
+  .animate-starfty-intro-ring,
+  .animate-starfty-intro-orbit,
+  .animate-starfty-intro-wordmark,
+  .animate-starfty-intro-sub {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    stroke-dashoffset: 0;
   }
   .lunar-tile,
   .lunar-tile:active {

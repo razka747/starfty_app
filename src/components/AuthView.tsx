@@ -2,21 +2,17 @@ import { useState } from 'react';
 import {
   ArrowLeft,
   KeyRound,
-  Mail,
-  Moon,
-  Phone,
-  ShieldCheck,
+  Star,
   UserPlus,
 } from 'lucide-react';
 import { apiFetch, supabaseClient } from '../lib/supabase';
 import type { AppServiceSettings, AuthUser } from '../types/music';
+import { PasswordInput } from './PasswordInput';
 
 type AuthMode = 'login' | 'register';
-type AuthMethod = 'email' | 'phone';
 
 interface AuthViewProps {
   mode: AuthMode;
-  hasAdmin: boolean;
   supabaseConfigured: boolean;
   onSwitchMode: (mode: AuthMode) => void;
   onAuthSuccess: (payload: {
@@ -30,23 +26,15 @@ interface AuthViewProps {
 
 export function AuthView({
   mode,
-  hasAdmin,
   supabaseConfigured,
   onSwitchMode,
   onAuthSuccess,
   onBackHome,
 }: AuthViewProps) {
-  const [method, setMethod] = useState<AuthMethod>('email');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-
-  // Phone OTP state
-  const [phone, setPhone] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [previewOtp, setPreviewOtp] = useState<string | null>(null);
 
   // Google preview fallback dialog state
   const [showGoogleFallback, setShowGoogleFallback] = useState(false);
@@ -57,12 +45,6 @@ export function AuthView({
   const [showResetPanel, setShowResetPanel] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
   const [resetPassword, setResetPassword] = useState('');
-
-  // First-run admin claim drawer (only shown when !hasAdmin)
-  const [showAdminClaim, setShowAdminClaim] = useState(false);
-  const [adminName, setAdminName] = useState('Admin Starfty');
-  const [adminEmail, setAdminEmail] = useState('razkap0809@gmail.com');
-  const [adminPassword, setAdminPassword] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,57 +84,6 @@ export function AuthView({
       });
     } catch {
       setError('Tidak dapat terhubung ke server Starfty.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSendPhoneOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    resetMessages();
-    setLoading(true);
-    try {
-      const res = await apiFetch('/api/auth/phone/send-otp', {
-        method: 'POST',
-        body: JSON.stringify({ phone, name: mode === 'register' ? name : undefined }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Gagal mengirim OTP.');
-        return;
-      }
-      setOtpSent(true);
-      setPreviewOtp(data.previewOtp || null);
-      setInfo(`Kode OTP dikirim ke ${data.phone}.`);
-    } catch {
-      setError('Gagal mengirim OTP.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerifyPhoneOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    resetMessages();
-    setLoading(true);
-    try {
-      const res = await apiFetch('/api/auth/phone/verify-otp', {
-        method: 'POST',
-        body: JSON.stringify({ phone, code: otpCode, name: mode === 'register' ? name : undefined }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Verifikasi OTP gagal.');
-        return;
-      }
-      onAuthSuccess({
-        user: data.user,
-        settings: data.settings,
-        sessionToken: data.sessionToken,
-        message: `Masuk dengan telepon (${data.user.phone})`,
-      });
-    } catch {
-      setError('Gagal memverifikasi kode OTP.');
     } finally {
       setLoading(false);
     }
@@ -227,37 +158,6 @@ export function AuthView({
     }
   };
 
-  const handleAdminClaimSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    resetMessages();
-    setLoading(true);
-    try {
-      const res = await apiFetch('/api/auth/setup-admin', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: adminName,
-          email: adminEmail,
-          password: adminPassword,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Gagal mengklaim akun admin.');
-        return;
-      }
-      onAuthSuccess({
-        user: data.user,
-        settings: data.settings,
-        sessionToken: data.sessionToken,
-        message: `Akun Admin ${data.user.name} aktif`,
-      });
-    } catch {
-      setError('Gagal terhubung ke server.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const inputClass =
     'w-full h-10 px-3.5 rounded-xl bg-[#050B18]/90 border border-white/[0.1] text-sm text-[#F0F6FF] placeholder:text-[#8FA8C8]/65 focus:outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/15 transition-all';
 
@@ -282,7 +182,7 @@ export function AuthView({
           {/* Header */}
           <div className="text-center space-y-1.5">
             <div className="w-10 h-10 mx-auto rounded-xl bg-gradient-to-br from-[#2563EB] via-[#3B82F6] to-[#38BDF8] flex items-center justify-center shadow-[0_8px_24px_rgba(56,189,248,0.4)] ring-1 ring-inset ring-white/25">
-              <Moon className="w-5 h-5 text-[#040812] fill-[#040812]" />
+              <Star className="w-5 h-5 text-[#040812] fill-[#040812]" />
             </div>
             <h1 className="font-display font-extrabold text-xl sm:text-2xl text-[#F0F6FF] tracking-tight">
               {mode === 'login' ? 'Masuk ke Starfty' : 'Daftar Akun Starfty'}
@@ -290,7 +190,7 @@ export function AuthView({
             <p className="text-xs text-[#8FA8C8]">
               {mode === 'login'
                 ? 'Akses playlist, lagu favorit, pengikut, dan sinkronisasi akun Anda.'
-                : 'Buat akun baru menggunakan Google, Email, atau Nomor Telepon.'}
+                : 'Buat akun baru menggunakan Google atau Email.'}
             </p>
           </div>
 
@@ -415,43 +315,8 @@ export function AuthView({
             <div className="flex-1 border-t border-white/[0.08]" />
           </div>
 
-          {/* Method Tabs: Email vs Telepon */}
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#050B18]/85 border border-white/[0.07]">
-            <button
-              type="button"
-              onClick={() => {
-                resetMessages();
-                setMethod('email');
-              }}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                method === 'email'
-                  ? 'bg-[#173061] text-[#F0F6FF] ring-1 ring-inset ring-[#38BDF8]/35'
-                  : 'text-[#8FA8C8] hover:text-[#F0F6FF]'
-              }`}
-            >
-              <Mail className="w-3.5 h-3.5 text-[#38BDF8]" />
-              <span>Email</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                resetMessages();
-                setMethod('phone');
-              }}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                method === 'phone'
-                  ? 'bg-[#173061] text-[#F0F6FF] ring-1 ring-inset ring-[#38BDF8]/35'
-                  : 'text-[#8FA8C8] hover:text-[#F0F6FF]'
-              }`}
-            >
-              <Phone className="w-3.5 h-3.5 text-[#38BDF8]" />
-              <span>Telepon</span>
-            </button>
-          </div>
-
           {/* Email Form */}
-          {method === 'email' && (
-            <form onSubmit={handleEmailSubmit} className="space-y-2.5">
+          <form onSubmit={handleEmailSubmit} className="space-y-2.5">
               {mode === 'register' && (
                 <div>
                   <label htmlFor="auth-name" className="block text-xs font-medium text-[#8FA8C8] mb-1">
@@ -490,9 +355,8 @@ export function AuthView({
                 <label htmlFor="auth-password" className="block text-xs font-medium text-[#8FA8C8] mb-1">
                   Password
                 </label>
-                <input
+                <PasswordInput
                   id="auth-password"
-                  type="password"
                   required
                   minLength={8}
                   value={password}
@@ -510,9 +374,8 @@ export function AuthView({
                   >
                     Konfirmasi Password
                   </label>
-                  <input
+                  <PasswordInput
                     id="auth-confirm-password"
-                    type="password"
                     required
                     minLength={8}
                     value={confirmPassword}
@@ -544,11 +407,10 @@ export function AuthView({
                   </button>
                 </div>
               )}
-            </form>
-          )}
+          </form>
 
           {/* Reset password quick form */}
-          {showResetPanel && method === 'email' && mode === 'login' && (
+          {showResetPanel && mode === 'login' && (
             <form
               onSubmit={handleQuickResetPassword}
               className="rounded-2xl bg-[#050B18]/80 border border-white/[0.1] p-3.5 space-y-3"
@@ -562,8 +424,7 @@ export function AuthView({
                 placeholder="Email akun terdaftar"
                 className={inputClass}
               />
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
                 value={resetPassword}
@@ -579,156 +440,6 @@ export function AuthView({
                 Simpan Password Baru
               </button>
             </form>
-          )}
-
-          {/* Phone OTP Form */}
-          {method === 'phone' && (
-            <form
-              onSubmit={otpSent ? handleVerifyPhoneOtp : handleSendPhoneOtp}
-              className="space-y-3.5"
-            >
-              {mode === 'register' && (
-                <div>
-                  <label htmlFor="auth-phone-name" className="block text-xs font-medium text-[#8FA8C8] mb-1">
-                    Nama Profil
-                  </label>
-                  <input
-                    id="auth-phone-name"
-                    type="text"
-                    maxLength={40}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Contoh: Anom"
-                    className={inputClass}
-                  />
-                </div>
-              )}
-
-              <div>
-                <label htmlFor="auth-phone" className="block text-xs font-medium text-[#8FA8C8] mb-1">
-                  Nomor Telepon
-                </label>
-                <input
-                  id="auth-phone"
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="081234567890 atau +6281234567890"
-                  className={inputClass}
-                />
-              </div>
-
-              {otpSent && (
-                <div className="space-y-2">
-                  <label htmlFor="auth-otp" className="block text-xs font-medium text-[#8FA8C8]">
-                    Kode Verifikasi OTP (6 digit)
-                  </label>
-                  <input
-                    id="auth-otp"
-                    type="text"
-                    inputMode="numeric"
-                    required
-                    maxLength={6}
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value)}
-                    placeholder="123456"
-                    className={`${inputClass} font-mono-tabular tracking-widest border-[#38BDF8]/40`}
-                  />
-                  {previewOtp && (
-                    <p className="text-[11px] text-[#93C5FD]">
-                      Mode Pratinjau OTP: <strong className="font-mono-tabular text-[#38BDF8]">{previewOtp}</strong>
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full min-h-[44px] rounded-full bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#040812] text-sm font-bold shadow-[0_8px_24px_rgba(56,189,248,0.3)] transition-all active:scale-[0.98] disabled:opacity-50"
-              >
-                {loading
-                  ? 'Memproses...'
-                  : otpSent
-                  ? 'Verifikasi OTP & Masuk'
-                  : 'Kirim Kode OTP'}
-              </button>
-
-              {otpSent && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOtpSent(false);
-                    setOtpCode('');
-                    setPreviewOtp(null);
-                  }}
-                  className="w-full text-xs text-[#8FA8C8] hover:text-[#F0F6FF]"
-                >
-                  Ganti nomor atau kirim ulang OTP
-                </button>
-              )}
-            </form>
-          )}
-
-          {/* First-run Admin Claim (only appears if no admin exists yet) */}
-          {!hasAdmin && (
-            <div className="pt-2.5 border-t border-white/[0.08] space-y-2.5">
-              <button
-                type="button"
-                onClick={() => setShowAdminClaim((v) => !v)}
-                className="w-full min-h-[38px] px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-[#93C5FD] flex items-center justify-center gap-2 transition-colors"
-              >
-                <ShieldCheck className="w-4 h-4 text-[#38BDF8]" />
-                <span>Setup Akun Admin Pertama (Hemat Token)</span>
-              </button>
-
-              {showAdminClaim && (
-                <form
-                  onSubmit={handleAdminClaimSubmit}
-                  className="rounded-2xl bg-[#050B18]/85 border border-[#38BDF8]/30 p-3.5 space-y-2.5"
-                >
-                  <p className="text-[11px] text-[#8FA8C8]">
-                    Klaim akses Admin satu kali untuk membuka panel Hemat Token.
-                  </p>
-                  <input
-                    type="text"
-                    required
-                    value={adminName}
-                    onChange={(e) => setAdminName(e.target.value)}
-                    placeholder="Nama Admin"
-                    aria-label="Nama Admin"
-                    className={inputClass}
-                  />
-                  <input
-                    type="email"
-                    required
-                    value={adminEmail}
-                    onChange={(e) => setAdminEmail(e.target.value)}
-                    placeholder="Email Admin"
-                    aria-label="Email Admin"
-                    className={inputClass}
-                  />
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={adminPassword}
-                    onChange={(e) => setAdminPassword(e.target.value)}
-                    placeholder="Buat Password Admin (min. 8 karakter)"
-                    aria-label="Password Admin"
-                    className={inputClass}
-                  />
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full min-h-[40px] rounded-full bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#040812] text-xs font-bold transition-colors"
-                  >
-                    Aktifkan Akun Admin
-                  </button>
-                </form>
-              )}
-            </div>
           )}
         </div>
       </div>

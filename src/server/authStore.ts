@@ -13,9 +13,7 @@ import type {
 import {
   isSafeAvatarUrl,
   isValidEmailInput,
-  isValidPhoneInput,
   normalizeEmailInput,
-  normalizePhoneInput,
 } from '../utils/playerState.ts';
 
 interface StoredProfile {
@@ -60,15 +58,9 @@ interface LocalDbSchema {
   sessions: StoredSession[];
 }
 
-interface OtpChallenge {
-  purpose: 'login' | 'link';
-  phone: string;
-  code: string;
-  userId?: string;
-  name?: string;
-  expiresAt: number;
-  attempts: number;
-}
+const DEFAULT_ADMIN_EMAIL = 'razkaps0809@gmail.com';
+const DEFAULT_ADMIN_PASSWORD_HASH =
+  'scrypt:6769d2b3188d7242be06deda29d3a041:f2c91770f065e837f68409e72ec4720b651b03e32f8fdd1474a7e07e2ff2847b2dcedb5e6d4e5075ef0d25372dd68a01c0d5261ce944a00faba57055d8e8aa21';
 
 export class AuthStoreError extends Error {
   status: number;
@@ -183,14 +175,16 @@ export interface AuthStoreOptions {
   supabaseUrl?: string;
   supabaseServiceKey?: string;
   adminEmailHint?: string;
+  adminPassword?: string;
+  adminPasswordHash?: string;
 }
 
 export class AuthStore {
   private readonly storageFilePath: string | null;
   private readonly supabase: SupabaseClient | null;
   private readonly adminEmailHint: string;
+  private readonly adminPasswordHash: string;
   private db: LocalDbSchema;
-  private otpChallenges = new Map<string, OtpChallenge>();
 
   constructor(options: AuthStoreOptions = {}) {
     this.storageFilePath =
@@ -217,10 +211,54 @@ export class AuthStore {
         : null;
 
     this.adminEmailHint = normalizeEmailInput(
-      options.adminEmailHint ?? process.env.ADMIN_EMAIL ?? 'razkap0809@gmail.com'
+      options.adminEmailHint ?? (process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL)
     );
+    const envAdminPassword = options.adminPassword ?? process.env.ADMIN_PASSWORD;
+    this.adminPasswordHash =
+      options.adminPasswordHash ??
+      (envAdminPassword ? hashPassword(envAdminPassword) : DEFAULT_ADMIN_PASSWORD_HASH);
 
     this.db = this.loadLocalDb();
+    this.ensureLocalAdminProfile();
+  }
+
+  private ensureLocalAdminProfile(): void {
+    if (!this.adminEmailHint || !isValidEmailInput(this.adminEmailHint)) return;
+    const existing = this.db.profiles.find((p) => p.email === this.adminEmailHint);
+    if (existing) {
+      if (existing.role !== 'admin') {
+        existing.role = 'admin';
+      }
+      if (!existing.passwordHash) {
+        existing.passwordHash = this.adminPasswordHash;
+      }
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const taken = new Set(this.db.profiles.map((p) => p.handle));
+    const adminProfile: StoredProfile = {
+      id: '00000000-0000-4000-8000-000000000001',
+      authId: null,
+      name: 'Admin Starfty',
+      handle: makeHandle('admin_starfty', taken),
+      bio: 'Starfty Administrator · Lunar Blue Curator',
+      avatarUrl: '',
+      email: this.adminEmailHint,
+      phone: null,
+      role: 'admin',
+      passwordHash: this.adminPasswordHash,
+      authProvider: 'email',
+      publicPlaylistsCount: 3,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.db.profiles.unshift(adminProfile);
+    this.db.settings.push({
+      userId: adminProfile.id,
+      backgroundKeepAlive: true,
+      autoRadio: true,
+    });
   }
 
   isSupabaseConfigured(): boolean {
@@ -334,10 +372,7 @@ export class AuthStore {
       phone: row.phone ? String(row.phone) : null,
       role: row.role === 'admin' ? 'admin' : 'user',
       passwordHash: row.password_hash ? String(row.password_hash) : null,
-      authProvider:
-        row.auth_provider === 'google' || row.auth_provider === 'phone'
-          ? row.auth_provider
-          : 'email',
+      authProvider: row.auth_provider === 'google' ? 'google' : 'email',
       publicPlaylistsCount: 3,
       createdAt: String(row.created_at || new Date().toISOString()),
       updatedAt: String(row.updated_at || new Date().toISOString()),
@@ -378,19 +413,6 @@ export class AuthStore {
       return data ? this.mapSupabaseProfile(data) : null;
     }
     return this.db.profiles.find((p) => p.email === normalized) ?? null;
-  }
-
-  private async findProfileByPhone(phone: string): Promise<StoredProfile | null> {
-    const normalized = normalizePhoneInput(phone);
-    if (this.supabase) {
-      const { data } = await this.supabase
-        .from('profiles')
-        .select('*')
-        .eq('phone', normalized)
-        .maybeSingle();
-      return data ? this.mapSupabaseProfile(data) : null;
-    }
-    return this.db.profiles.find((p) => p.phone === normalized) ?? null;
   }
 
   private async findProfileByAuthId(authId: string): Promise<StoredProfile | null> {
@@ -500,37 +522,35 @@ export class AuthStore {
   async getSession(token?: string | null): Promise<{
     user: AuthUser | null;
     settings: AppServiceSettings | null;
-    hasAdmin: boolean;
     supabaseConfigured: boolean;
     storageMode: 'supabase' | 'local-json';
   }> {
-    const hasAdmin = await this.hasAdmin();
     const supabaseConfigured = this.isSupabaseConfigured();
     const storageMode = supabaseConfigured ? 'supabase' : 'local-json';
 
     if (!token) {
-      return { user: null, settings: null, hasAdmin, supabaseConfigured, storageMode };
+      return { user: null, settings: null, supabaseConfigured, storageMode };
     }
 
     const now = Date.now();
     const session = this.db.sessions.find((s) => s.token === token && s.expiresAt > now);
     if (!session) {
-      return { user: null, settings: null, hasAdmin, supabaseConfigured, storageMode };
+      return { user: null, settings: null, supabaseConfigured, storageMode };
     }
 
     try {
       const profile = await this.findProfileById(session.userId);
       if (!profile) {
-        return { user: null, settings: null, hasAdmin, supabaseConfigured, storageMode };
+        return { user: null, settings: null, supabaseConfigured, storageMode };
       }
 
       const [user, settings] = await Promise.all([
         this.toAuthUser(profile),
         this.getUserSettings(profile.id),
       ]);
-      return { user, settings, hasAdmin, supabaseConfigured, storageMode };
+      return { user, settings, supabaseConfigured, storageMode };
     } catch {
-      return { user: null, settings: null, hasAdmin, supabaseConfigured, storageMode };
+      return { user: null, settings: null, supabaseConfigured, storageMode };
     }
   }
 
@@ -538,63 +558,6 @@ export class AuthStore {
     if (!token) return;
     this.db.sessions = this.db.sessions.filter((s) => s.token !== token);
     this.saveLocalDb();
-  }
-
-  async setupFirstAdmin(input: {
-    name: string;
-    email: string;
-    password: string;
-  }): Promise<{ user: AuthUser; settings: AppServiceSettings; token: string }> {
-    const alreadyHasAdmin = await this.hasAdmin();
-    if (alreadyHasAdmin) {
-      throw new AuthStoreError(409, 'Akun admin sudah diklaim. Silakan masuk melalui Login.');
-    }
-
-    const name = input.name.trim().slice(0, 40);
-    const email = normalizeEmailInput(input.email);
-    const password = input.password;
-
-    if (!name || name.length < 2) {
-      throw new AuthStoreError(400, 'Nama tampilan minimal 2 karakter.');
-    }
-    if (!isValidEmailInput(email)) {
-      throw new AuthStoreError(400, 'Format email tidak valid.');
-    }
-    if (!password || password.length < 8) {
-      throw new AuthStoreError(400, 'Password minimal 8 karakter.');
-    }
-
-    const existing = await this.findProfileByEmail(email);
-    if (existing) {
-      throw new AuthStoreError(409, 'Email sudah terdaftar.');
-    }
-
-    const taken = await this.getTakenHandles();
-    const now = new Date().toISOString();
-    const profile: StoredProfile = {
-      id: crypto.randomUUID(),
-      authId: null,
-      name,
-      handle: makeHandle(name, taken),
-      bio: 'Starfty Administrator · Lunar Blue Curator',
-      avatarUrl: '',
-      email,
-      phone: null,
-      role: 'admin',
-      passwordHash: hashPassword(password),
-      authProvider: 'email',
-      publicPlaylistsCount: 3,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    const created = await this.insertProfile(profile);
-    const token = this.createSession(created.id);
-    const [user, settings] = await Promise.all([
-      this.toAuthUser(created),
-      this.getUserSettings(created.id),
-    ]);
-    return { user, settings, token };
   }
 
   async registerEmail(input: {
@@ -614,6 +577,9 @@ export class AuthStore {
     }
     if (!password || password.length < 8) {
       throw new AuthStoreError(400, 'Password minimal 8 karakter.');
+    }
+    if (email === this.adminEmailHint) {
+      throw new AuthStoreError(409, 'Email ini sudah terdaftar. Silakan masuk.');
     }
 
     const existing = await this.findProfileByEmail(email);
@@ -661,103 +627,63 @@ export class AuthStore {
       throw new AuthStoreError(400, 'Masukkan email dan password yang valid.');
     }
 
-    const profile = await this.findProfileByEmail(email);
-    if (!profile || !verifyPassword(password, profile.passwordHash)) {
-      throw new AuthStoreError(401, 'Email atau password salah.');
-    }
+    let profile = await this.findProfileByEmail(email);
+    const isConfiguredAdminEmail = email === this.adminEmailHint;
 
-    const token = this.createSession(profile.id);
-    const [user, settings] = await Promise.all([
-      this.toAuthUser(profile),
-      this.getUserSettings(profile.id),
-    ]);
-    return { user, settings, token };
-  }
-
-  async sendPhoneOtp(input: {
-    phone: string;
-    name?: string;
-    purpose?: 'login' | 'link';
-    userId?: string;
-  }): Promise<{ phone: string; previewOtp?: string }> {
-    const phone = normalizePhoneInput(input.phone);
-    if (!isValidPhoneInput(phone)) {
-      throw new AuthStoreError(400, 'Nomor telepon tidak valid. Gunakan format +628... atau 08...');
-    }
-
-    const purpose = input.purpose ?? 'login';
-    if (purpose === 'link') {
-      const existing = await this.findProfileByPhone(phone);
-      if (existing && existing.id !== input.userId) {
-        throw new AuthStoreError(409, 'Nomor telepon ini sudah tertaut ke akun lain.');
-      }
-    }
-
-    const code = String(crypto.randomInt(100000, 999999));
-    const key = `${purpose}:${input.userId || ''}:${phone}`;
-    this.otpChallenges.set(key, {
-      purpose,
-      phone,
-      code,
-      userId: input.userId,
-      name: input.name?.trim().slice(0, 40),
-      expiresAt: Date.now() + 5 * 60 * 1000,
-      attempts: 0,
-    });
-
-    const isProd = process.env.NODE_ENV === 'production';
-    return {
-      phone,
-      previewOtp: !isProd ? code : undefined,
-    };
-  }
-
-  async verifyPhoneOtp(input: {
-    phone: string;
-    code: string;
-    name?: string;
-  }): Promise<{ user: AuthUser; settings: AppServiceSettings; token: string }> {
-    const phone = normalizePhoneInput(input.phone);
-    const code = input.code.trim();
-    const key = `login::${phone}`;
-    const challenge = this.otpChallenges.get(key);
-
-    if (!challenge || challenge.expiresAt < Date.now()) {
-      this.otpChallenges.delete(key);
-      throw new AuthStoreError(401, 'Kode OTP kedaluwarsa atau belum dikirim.');
-    }
-    challenge.attempts += 1;
-    if (challenge.attempts > 5) {
-      this.otpChallenges.delete(key);
-      throw new AuthStoreError(429, 'Terlalu banyak percobaan OTP. Kirim ulang kode.');
-    }
-    if (challenge.code !== code) {
-      throw new AuthStoreError(401, 'Kode OTP tidak cocok.');
-    }
-    this.otpChallenges.delete(key);
-
-    let profile = await this.findProfileByPhone(phone);
     if (!profile) {
-      const taken = await this.getTakenHandles();
-      const displayName =
-        (input.name ?? challenge.name ?? '').trim().slice(0, 40) || `User ${phone.slice(-4)}`;
-      const now = new Date().toISOString();
-      profile = await this.insertProfile({
-        id: crypto.randomUUID(),
-        authId: null,
-        name: displayName,
-        handle: makeHandle(displayName, taken),
-        bio: 'Listening under a lunar sky on Starfty.',
-        avatarUrl: '',
-        email: null,
-        phone,
-        role: 'user',
-        passwordHash: null,
-        authProvider: 'phone',
-        publicPlaylistsCount: 1,
-        createdAt: now,
-        updatedAt: now,
-      });
+      if (isConfiguredAdminEmail && verifyPassword(password, this.adminPasswordHash)) {
+        const taken = await this.getTakenHandles();
+        const now = new Date().toISOString();
+        profile = await this.insertProfile({
+          id: crypto.randomUUID(),
+          authId: null,
+          name: 'Admin Starfty',
+          handle: makeHandle('admin_starfty', taken),
+          bio: 'Starfty Administrator · Lunar Blue Curator',
+          avatarUrl: '',
+          email,
+          phone: null,
+          role: 'admin',
+          passwordHash: hashPassword(password),
+          authProvider: 'email',
+          publicPlaylistsCount: 3,
+          createdAt: now,
+          updatedAt: now,
+        });
+      } else {
+        throw new AuthStoreError(401, 'Email atau password salah.');
+      }
+    } else {
+      const matchesStored = verifyPassword(password, profile.passwordHash);
+      const matchesConfiguredAdmin =
+        isConfiguredAdminEmail &&
+        !profile.passwordHash &&
+        verifyPassword(password, this.adminPasswordHash);
+
+      if (!matchesStored && !matchesConfiguredAdmin) {
+        throw new AuthStoreError(401, 'Email atau password salah.');
+      }
+
+      if (isConfiguredAdminEmail && (profile.role !== 'admin' || matchesConfiguredAdmin)) {
+        const now = new Date().toISOString();
+        const nextPasswordHash = matchesConfiguredAdmin
+          ? hashPassword(password)
+          : profile.passwordHash;
+        if (this.supabase) {
+          const { data } = await this.supabase
+            .from('profiles')
+            .update({ role: 'admin', password_hash: nextPasswordHash, updated_at: now })
+            .eq('id', profile.id)
+            .select('*')
+            .maybeSingle();
+          if (data) profile = this.mapSupabaseProfile(data);
+        } else {
+          profile.role = 'admin';
+          profile.passwordHash = nextPasswordHash;
+          profile.updatedAt = now;
+          this.saveLocalDb();
+        }
+      }
     }
 
     const token = this.createSession(profile.id);
@@ -993,53 +919,6 @@ export class AuthStore {
     }
 
     profile.email = nextEmail;
-    profile.updatedAt = now;
-    this.saveLocalDb();
-    return this.toAuthUser(profile);
-  }
-
-  async verifyLinkPhone(
-    userId: string,
-    input: { phone: string; code: string }
-  ): Promise<AuthUser> {
-    const profile = await this.findProfileById(userId);
-    if (!profile) throw new AuthStoreError(404, 'Akun tidak ditemukan.');
-
-    const phone = normalizePhoneInput(input.phone);
-    const key = `link:${userId}:${phone}`;
-    const challenge = this.otpChallenges.get(key);
-    if (!challenge || challenge.expiresAt < Date.now()) {
-      this.otpChallenges.delete(key);
-      throw new AuthStoreError(401, 'Kode OTP kaitkan nomor kedaluwarsa.');
-    }
-    challenge.attempts += 1;
-    if (challenge.attempts > 5) {
-      this.otpChallenges.delete(key);
-      throw new AuthStoreError(429, 'Terlalu banyak percobaan OTP.');
-    }
-    if (challenge.code !== input.code.trim()) {
-      throw new AuthStoreError(401, 'Kode OTP salah.');
-    }
-    this.otpChallenges.delete(key);
-
-    const conflict = await this.findProfileByPhone(phone);
-    if (conflict && conflict.id !== userId) {
-      throw new AuthStoreError(409, 'Nomor sudah tertaut ke akun lain.');
-    }
-
-    const now = new Date().toISOString();
-    if (this.supabase) {
-      const { data, error } = await this.supabase
-        .from('profiles')
-        .update({ phone, updated_at: now })
-        .eq('id', userId)
-        .select('*')
-        .single();
-      if (error || !data) throw new AuthStoreError(400, error?.message || 'Gagal menautkan nomor.');
-      return this.toAuthUser(this.mapSupabaseProfile(data));
-    }
-
-    profile.phone = phone;
     profile.updatedAt = now;
     this.saveLocalDb();
     return this.toAuthUser(profile);

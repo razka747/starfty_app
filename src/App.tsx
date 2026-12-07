@@ -5,6 +5,7 @@ import { ArtistView } from './components/ArtistView';
 import { AuthView } from './components/AuthView';
 import { DetailView } from './components/DetailView';
 import { HomeView } from './components/HomeView';
+import { IntroSplash } from './components/IntroSplash';
 import { LyricsView } from './components/LyricsView';
 import { MobileNav } from './components/MobileNav';
 import { MobilePlayerSheet } from './components/MobilePlayerSheet';
@@ -16,6 +17,7 @@ import { SearchView } from './components/SearchView';
 import { SidebarLibrary } from './components/SidebarLibrary';
 import { TokenStatsModal } from './components/TokenStatsModal';
 import { TopBar } from './components/TopBar';
+import { useAppInstall } from './hooks/useAppInstall';
 import { useBackgroundAudio } from './hooks/useBackgroundAudio';
 import { useYouTubePlayer } from './hooks/useYouTubePlayer';
 import { apiFetch, fetchWithTimeout, setInMemorySessionToken, supabaseClient } from './lib/supabase';
@@ -213,8 +215,14 @@ export default function App() {
 
   // Authenticated user state
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
-  const [hasAdmin, setHasAdmin] = useState(false);
   const [supabaseConfigured, setSupabaseConfigured] = useState(false);
+  const {
+    canInstall: canInstallApp,
+    isInstalled: isAppInstalled,
+    isIos: isIosDevice,
+    isInIframe,
+    promptInstall,
+  } = useAppInstall();
 
   useEffect(() => {
     try {
@@ -275,7 +283,6 @@ export default function App() {
         const res = await apiFetch('/api/auth/session');
         if (!res.ok || !active) return;
         const data = (await res.json()) as AuthSessionResponse;
-        setHasAdmin(data.hasAdmin);
         setSupabaseConfigured(data.supabaseConfigured);
         if (data.user) {
           setCurrentUser(data.user);
@@ -879,9 +886,6 @@ export default function App() {
         setBackgroundKeepAlive(payload.settings.backgroundKeepAlive);
         setAutoRadio(payload.settings.autoRadio);
       }
-      if (payload.user.role === 'admin') {
-        setHasAdmin(true);
-      }
       navigate({ view: 'account' });
       showToast(payload.message);
     },
@@ -1180,7 +1184,6 @@ export default function App() {
             (currentRoute.view === 'account' && !currentUser)) && (
             <AuthView
               mode={currentRoute.view === 'register' ? 'register' : 'login'}
-              hasAdmin={hasAdmin}
               supabaseConfigured={supabaseConfigured}
               onSwitchMode={(nextMode) =>
                 navigate({ view: nextMode === 'register' ? 'register' : 'login' })
@@ -1240,6 +1243,11 @@ export default function App() {
               onOpenArtist={openArtistByIdOrName}
               onCreatePlaylist={() => setCreatePlaylistOpen(true)}
               onNotify={showToast}
+              canInstallApp={canInstallApp}
+              isAppInstalled={isAppInstalled}
+              isIosDevice={isIosDevice}
+              isInIframe={isInIframe}
+              onInstallApp={promptInstall}
             />
           )}
 
@@ -1718,6 +1726,8 @@ export default function App() {
           {toastMsg}
         </div>
       )}
+
+      <IntroSplash />
     </div>
   );
 }

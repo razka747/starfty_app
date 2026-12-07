@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Starfty — Lunar Blue Music</title>
+    <title>Starfty</title>
     <meta name="description" content="Aplikasi streaming musik Starfty bertema biru bulan dengan banner 10 musik tren, lirik sinkron animasi, antrean radio, dan pemutaran latar." />
-    <meta property="og:title" content="Starfty — Lunar Blue Music" />
+    <meta property="og:title" content="Starfty" />
     <meta property="og:description" content="Aplikasi streaming musik Starfty bertema biru bulan dengan banner 10 musik tren, lirik sinkron animasi, antrean radio, dan pemutaran latar." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -16,6 +16,20 @@
     <meta name="apple-mobile-web-app-title" content="Starfty" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <script>
+      window.__starftyInstallPrompt = null;
+      window.__starftyAppInstalled = false;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.__starftyInstallPrompt = e;
+        window.dispatchEvent(new CustomEvent('starfty:installready'));
+      });
+      window.addEventListener('appinstalled', function () {
+        window.__starftyInstallPrompt = null;
+        window.__starftyAppInstalled = true;
+      });
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

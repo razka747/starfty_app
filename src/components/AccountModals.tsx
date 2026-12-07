@@ -3,7 +3,6 @@ import {
   Check,
   KeyRound,
   Mail,
-  Phone,
   Radio,
   SlidersHorizontal,
   Trash2,
@@ -15,8 +14,9 @@ import {
 import { apiFetch } from '../lib/supabase';
 import type { AuthUser, FollowSummary } from '../types/music';
 import { getAccountInitial, getImageSrc } from '../utils/playerState';
+import { PasswordInput } from './PasswordInput';
 
-export type SettingsTab = 'password' | 'email' | 'phone' | 'services';
+export type SettingsTab = 'password' | 'email' | 'services';
 
 const MODAL_INPUT_CLASS =
   'w-full h-11 px-3.5 rounded-xl bg-[#050B18]/90 border border-white/[0.1] text-sm text-[#F0F6FF] placeholder:text-[#8FA8C8]/65 focus:outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/15 transition-all';
@@ -225,12 +225,6 @@ export function AccountSettingsModal({
   const [newEmail, setNewEmail] = useState(user.email || '');
   const [emailConfirmPassword, setEmailConfirmPassword] = useState('');
 
-  // Link phone form
-  const [phoneInput, setPhoneInput] = useState(user.phone || '');
-  const [otpCode, setOtpCode] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [previewOtp, setPreviewOtp] = useState<string | null>(null);
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -240,7 +234,6 @@ export function AccountSettingsModal({
   const tabs: Array<{ id: SettingsTab; label: string; Icon: typeof KeyRound }> = [
     { id: 'password', label: 'Reset Password', Icon: KeyRound },
     { id: 'email', label: 'Ganti Email', Icon: Mail },
-    { id: 'phone', label: 'Kaitkan Nomor', Icon: Phone },
     { id: 'services', label: 'Service Aplikasi', Icon: SlidersHorizontal },
   ];
 
@@ -301,59 +294,6 @@ export function AccountSettingsModal({
     }
   };
 
-  const handleSendLinkOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSuccessMsg(null);
-    setLoading(true);
-    try {
-      const res = await apiFetch('/api/account/link-phone/send-otp', {
-        method: 'POST',
-        body: JSON.stringify({ phone: phoneInput }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Gagal mengirim OTP.');
-        return;
-      }
-      setOtpSent(true);
-      setPreviewOtp(data.previewOtp || null);
-      setSuccessMsg(`OTP dikirim ke ${data.phone}.`);
-    } catch {
-      setError('Gagal terhubung ke server.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerifyLinkPhone = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSuccessMsg(null);
-    setLoading(true);
-    try {
-      const res = await apiFetch('/api/account/link-phone/verify', {
-        method: 'POST',
-        body: JSON.stringify({ phone: phoneInput, code: otpCode }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Verifikasi OTP gagal.');
-        return;
-      }
-      onUserUpdated(data.user);
-      setOtpSent(false);
-      setOtpCode('');
-      setPreviewOtp(null);
-      setSuccessMsg(`Nomor ${data.user.phone} berhasil ditautkan.`);
-      onNotify(`Nomor ${data.user.phone} tertaut`);
-    } catch {
-      setError('Gagal terhubung ke server.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 bg-[#03060E]/80 backdrop-blur-md flex items-center justify-center p-4"
@@ -374,8 +314,8 @@ export function AccountSettingsModal({
           </button>
         </div>
 
-        {/* 4 Pengaturan Tabs */}
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1 p-1 rounded-2xl bg-[#050B18]/85 border border-white/[0.07]">
+        {/* Pengaturan Tabs */}
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#050B18]/85 border border-white/[0.07]">
           {tabs.map(({ id, label, Icon }) => {
             const active = tab === id;
             return (
@@ -421,8 +361,7 @@ export function AccountSettingsModal({
                 <label className="block text-xs font-medium text-[#8FA8C8] mb-1">
                   Password Saat Ini
                 </label>
-                <input
-                  type="password"
+                <PasswordInput
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Kosongkan jika belum pernah membuat password"
@@ -434,8 +373,7 @@ export function AccountSettingsModal({
               <label className="block text-xs font-medium text-[#8FA8C8] mb-1">
                 Password Baru
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
                 value={newPassword}
@@ -448,8 +386,7 @@ export function AccountSettingsModal({
               <label className="block text-xs font-medium text-[#8FA8C8] mb-1">
                 Ulangi Password Baru
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
                 value={confirmPassword}
@@ -492,8 +429,7 @@ export function AccountSettingsModal({
                 <label className="block text-xs font-medium text-[#8FA8C8] mb-1">
                   Konfirmasi Password Saat Ini
                 </label>
-                <input
-                  type="password"
+                <PasswordInput
                   value={emailConfirmPassword}
                   onChange={(e) => setEmailConfirmPassword(e.target.value)}
                   placeholder="Masukkan password Anda"
@@ -507,64 +443,6 @@ export function AccountSettingsModal({
               className="w-full min-h-[44px] rounded-full bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#040812] text-xs font-bold transition-colors"
             >
               {loading ? 'Menyimpan...' : 'Perbarui Email'}
-            </button>
-          </form>
-        )}
-
-        {tab === 'phone' && (
-          <form
-            onSubmit={otpSent ? handleVerifyLinkPhone : handleSendLinkOtp}
-            className="space-y-3.5"
-          >
-            <div className="rounded-xl bg-[#050B18]/80 border border-white/[0.08] p-3 text-xs text-[#8FA8C8]">
-              Nomor tertaut saat ini:{' '}
-              <span className="text-[#F0F6FF] font-semibold">{user.phone || 'Belum ditautkan'}</span>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#8FA8C8] mb-1">
-                Nomor Telepon Baru
-              </label>
-              <input
-                type="tel"
-                required
-                value={phoneInput}
-                onChange={(e) => setPhoneInput(e.target.value)}
-                placeholder="081234567890 atau +6281234567890"
-                className={MODAL_INPUT_CLASS}
-              />
-            </div>
-            {otpSent && (
-              <div className="space-y-2">
-                <label className="block text-xs font-medium text-[#8FA8C8]">
-                  Kode OTP (6 digit)
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  maxLength={6}
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value)}
-                  placeholder="123456"
-                  className={`${MODAL_INPUT_CLASS} font-mono-tabular tracking-widest border-[#38BDF8]/40`}
-                />
-                {previewOtp && (
-                  <p className="text-[11px] text-[#93C5FD]">
-                    Mode Pratinjau OTP: <strong className="font-mono-tabular text-[#38BDF8]">{previewOtp}</strong>
-                  </p>
-                )}
-              </div>
-            )}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full min-h-[44px] rounded-full bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#040812] text-xs font-bold transition-colors"
-            >
-              {loading
-                ? 'Memproses...'
-                : otpSent
-                ? 'Verifikasi & Kaitkan Nomor'
-                : 'Kirim Kode Verifikasi'}
             </button>
           </form>
         )}

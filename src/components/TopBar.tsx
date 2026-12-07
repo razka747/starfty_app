@@ -7,9 +7,9 @@ import {
   Home,
   ListMusic,
   LogOut,
-  Moon,
   Search,
   Settings,
+  Star,
   User,
   X,
 } from 'lucide-react';
@@ -104,7 +104,7 @@ export function TopBar({
           className="group flex items-center gap-2.5 pr-1 text-[#F0F6FF] hover:text-[#93C5FD] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#60A5FA] rounded-xl min-h-[40px]"
         >
           <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#2563EB] via-[#3B82F6] to-[#38BDF8] flex items-center justify-center shadow-[0_4px_20px_rgba(56,189,248,0.35)] ring-1 ring-inset ring-white/25 group-hover:scale-105 transition-transform duration-150">
-            <Moon className="w-4 h-4 text-[#040812] fill-[#040812]" />
+            <Star className="w-4 h-4 text-[#040812] fill-[#040812]" />
           </span>
           <span className="font-display font-extrabold text-[17px] tracking-tight hidden sm:inline">
             Starfty

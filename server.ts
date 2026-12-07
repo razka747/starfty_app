@@ -303,27 +303,6 @@ async function createApp() {
     }
   });
 
-  app.post('/api/auth/setup-admin', requireCsrfHeader, async (req, res) => {
-    try {
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      const result = await authStore.setupFirstAdmin({
-        name: String(body.name ?? ''),
-        email: String(body.email ?? ''),
-        password: String(body.password ?? ''),
-      });
-      setSessionCookie(req, res, result.token);
-      res.json({
-        user: result.user,
-        settings: result.settings,
-        sessionToken: result.token,
-        hasAdmin: true,
-        supabaseConfigured: authStore.isSupabaseConfigured(),
-      });
-    } catch (err) {
-      handleAuthError(res, err, 'Gagal mengklaim akun admin.');
-    }
-  });
-
   app.post('/api/auth/register', requireCsrfHeader, async (req, res) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
@@ -382,39 +361,6 @@ async function createApp() {
     }
   });
 
-  app.post('/api/auth/phone/send-otp', requireCsrfHeader, async (req, res) => {
-    try {
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      const result = await authStore.sendPhoneOtp({
-        phone: String(body.phone ?? ''),
-        name: typeof body.name === 'string' ? body.name : undefined,
-        purpose: 'login',
-      });
-      res.json(result);
-    } catch (err) {
-      handleAuthError(res, err, 'Gagal mengirim OTP telepon.');
-    }
-  });
-
-  app.post('/api/auth/phone/verify-otp', requireCsrfHeader, async (req, res) => {
-    try {
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      const result = await authStore.verifyPhoneOtp({
-        phone: String(body.phone ?? ''),
-        code: String(body.code ?? ''),
-        name: typeof body.name === 'string' ? body.name : undefined,
-      });
-      setSessionCookie(req, res, result.token);
-      res.json({
-        user: result.user,
-        settings: result.settings,
-        sessionToken: result.token,
-      });
-    } catch (err) {
-      handleAuthError(res, err, 'Gagal memverifikasi kode OTP.');
-    }
-  });
-
   app.post('/api/auth/logout', requireCsrfHeader, async (req, res) => {
     const token = extractSessionToken(req);
     await authStore.logout(token);
@@ -466,33 +412,6 @@ async function createApp() {
       res.json({ user });
     } catch (err) {
       handleAuthError(res, err, 'Gagal mengganti email.');
-    }
-  });
-
-  app.post('/api/account/link-phone/send-otp', requireCsrfHeader, requireAuth, async (req: AuthedRequest, res) => {
-    try {
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      const result = await authStore.sendPhoneOtp({
-        phone: String(body.phone ?? ''),
-        purpose: 'link',
-        userId: req.authUser!.id,
-      });
-      res.json(result);
-    } catch (err) {
-      handleAuthError(res, err, 'Gagal mengirim kode OTP.');
-    }
-  });
-
-  app.post('/api/account/link-phone/verify', requireCsrfHeader, requireAuth, async (req: AuthedRequest, res) => {
-    try {
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      const user = await authStore.verifyLinkPhone(req.authUser!.id, {
-        phone: String(body.phone ?? ''),
-        code: String(body.code ?? ''),
-      });
-      res.json({ user });
-    } catch (err) {
-      handleAuthError(res, err, 'Gagal menautkan nomor.');
     }
   });
 
