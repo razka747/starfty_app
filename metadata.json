@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Lunaris — Lunar Blue Music",
+  "description": "A lunar-blue music streaming player powered by YouTube Music with smart zero-token caching, playlists, synced lyrics, and radio queues.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

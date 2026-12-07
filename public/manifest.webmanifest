@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Starfty — Lunar Blue Music",
+  "short_name": "Starfty",
+  "description": "Aplikasi streaming musik bertema biru bulan dengan lirik animasi, banner 10 lagu tren, dan pemutaran latar layar mati.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#050914",
+  "background_color": "#050914",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
